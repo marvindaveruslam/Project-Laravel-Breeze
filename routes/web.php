@@ -53,16 +53,22 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         Route::get('absensi', [DashboardController::class, 'absensi'])->name('dashboard.absensi');
         Route::get('mata-pelajaran', [DashboardController::class, 'mataPelajaran'])->name('dashboard.mata-pelajaran');
 
-        // Modul Kelas di Dashboard
-        Route::get('classes', [DashboardController::class, 'classes'])->name('dashboard.classes');
-        Route::get('classes/{kelas}/detail', [KelasController::class, 'show'])->name('dashboard.detail');
-        Route::post('classes/{kelas}/guru', [KelasController::class, 'storeGuru'])->name('classes.storeGuru');
-        Route::delete('classes/{kelas}/guru/{guruId}', [KelasController::class, 'destroyGuru'])->name('classes.destroyGuru');
-        Route::put('classes/{kelas}/walikelas', [KelasController::class, 'updateWalikelas'])->name('classes.updateWalikelas');
-        Route::put('classes/{kelas}/guru/{guruId}', [KelasController::class, 'updateGuru'])->name('classes.updateGuru');
-        
         // Import Excel Kelas & Guru
         Route::post('classes/import', [KelasController::class, 'import'])->name('classes.import');
+    });
+
+    // --- MODUL KELAS (ADMIN, OPERATOR, WALIKELAS) ---
+    Route::middleware('role:admin,operator,walikelas')->group(function () {
+        Route::get('classes', [DashboardController::class, 'classes'])->name('dashboard.classes');
+        Route::get('classes/{kelas}/detail', [KelasController::class, 'show'])->name('dashboard.detail');
+        
+        // Hanya Admin yang bisa tambah/edit/hapus jadwal & walikelas
+        Route::middleware('role:admin,operator')->group(function () {
+            Route::post('classes/{kelas}/guru', [KelasController::class, 'storeGuru'])->name('classes.storeGuru');
+            Route::delete('classes/{kelas}/guru/{guruId}', [KelasController::class, 'destroyGuru'])->name('classes.destroyGuru');
+            Route::put('classes/{kelas}/walikelas', [KelasController::class, 'updateWalikelas'])->name('classes.updateWalikelas');
+            Route::put('classes/{kelas}/guru/{guruId}', [KelasController::class, 'updateGuru'])->name('classes.updateGuru');
+        });
     });
 
     // --- MODUL SISWA (SEMUA PERAN BISA AKSES DAFTAR & INPUT NILAI) ---
@@ -70,7 +76,7 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         Route::get('siswa', [SiswaController::class, 'index'])->name('dashboard.siswa');
         Route::post('siswa', [SiswaController::class, 'store'])->name('dashboard.siswa.store');
         
-        // RUTE INPUT NILAI DIPINDAHKAN KE SINI AGAR GURU MAPEL BISA AKSES
+        // RUTE INPUT NILAI
         Route::get('siswa/{id}/nilai', [SiswaController::class, 'nilai'])->whereNumber('id')->name('dashboard.siswa.nilai');
         Route::put('siswa/{id}/nilai', [SiswaController::class, 'updateGrades'])->whereNumber('id')->name('dashboard.siswa.grades.update');
         Route::delete('siswa/{id}/nilai/{gradeId}', [SiswaController::class, 'destroyGrade'])->whereNumber(['id', 'gradeId'])->name('dashboard.siswa.grades.destroy');

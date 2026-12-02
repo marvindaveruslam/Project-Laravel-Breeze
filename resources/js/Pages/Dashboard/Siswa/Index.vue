@@ -47,7 +47,7 @@ watch(search, (val) => {
     }, 400);
 });
 
-// ---------------- Pagination: jendela 10 nomor halaman ----------------
+// ---------------- Pagination ----------------
 const WINDOW = 10;
 const pageNumbers = computed(() => {
     const current = props.siswas.current_page || 1;
@@ -68,11 +68,7 @@ const pageNumbers = computed(() => {
 });
 
 const goToPage = (page) => {
-    if (
-        page < 1 ||
-        page > props.siswas.last_page ||
-        page === props.siswas.current_page
-    ) {
+    if (page < 1 || page > props.siswas.last_page || page === props.siswas.current_page) {
         return;
     }
     router.get(
@@ -88,11 +84,12 @@ const goToPage = (page) => {
 // ---------------- Tambah siswa ----------------
 const showModal = ref(false);
 
-// Walikelas/admin membuka detail lengkap; guru mapel langsung ke halaman input nilai
+// Arahkan ke Detail jika berhak, ke Input Nilai jika Guru Mapel
 const rowHref = (s) =>
     s.can_detail
         ? route("dashboard.siswa.show", s.id)
         : route("dashboard.siswa.nilai", s.id);
+
 const form = useForm({
     nis: "",
     name: "",
@@ -201,7 +198,6 @@ watch(
                             class="bg-white border-b hover:bg-gray-50 transition"
                         >
                             <td class="px-6 py-3">
-                                <!-- Penomoran urut antar halaman -->
                                 {{ (siswas.from || 1) + index }}
                             </td>
                             <td class="px-6 py-3">
@@ -261,7 +257,6 @@ watch(
                     Halaman {{ siswas.current_page }} dari {{ siswas.last_page }}
                 </p>
                 <div class="flex items-center gap-1 flex-wrap justify-center">
-                    <!-- Tombol Previous -->
                     <button
                         @click="goToPage(siswas.current_page - 1)"
                         :disabled="siswas.current_page === 1"
@@ -269,8 +264,6 @@ watch(
                     >
                         Previous
                     </button>
-
-                    <!-- Titik-titik awal -->
                     <button
                         v-if="pageNumbers[0] > 1"
                         @click="goToPage(1)"
@@ -278,8 +271,6 @@ watch(
                     >
                         1 …
                     </button>
-
-                    <!-- Nomor Halaman -->
                     <button
                         v-for="p in pageNumbers"
                         :key="p"
@@ -293,8 +284,6 @@ watch(
                     >
                         {{ p }}
                     </button>
-
-                    <!-- Titik-titik akhir -->
                     <button
                         v-if="pageNumbers[pageNumbers.length - 1] < siswas.last_page"
                         @click="goToPage(siswas.last_page)"
@@ -302,8 +291,6 @@ watch(
                     >
                         … {{ siswas.last_page }}
                     </button>
-
-                    <!-- Tombol Next -->
                     <button
                         @click="goToPage(siswas.current_page + 1)"
                         :disabled="siswas.current_page === siswas.last_page"

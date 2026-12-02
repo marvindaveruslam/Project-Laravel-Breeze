@@ -154,13 +154,25 @@ class DashboardController extends Controller
      */
     public function classes(Request $request): Response
     {
-        $kelas = Kelas::withCount('santris')
-            ->orderBy('tingkat')
-            ->orderBy('nama_kelas')
-            ->get();
+        $user = auth()->user();
+
+        // Filter: Admin lihat semua, Walikelas hanya kelasnya sendiri
+        if ($user->isAdminLike()) {
+            $kelasQuery = Kelas::withCount('santris')
+                ->orderBy('tingkat')
+                ->orderBy('nama_kelas');
+        } else {
+            $kelasIds = $user->walikelasKelasIds();
+            $kelasQuery = Kelas::whereIn('id', $kelasIds)
+                ->withCount('santris')
+                ->orderBy('tingkat')
+                ->orderBy('nama_kelas');
+        }
+
+        $kelas = $kelasQuery->get();
 
         $totalKelas = $kelas->count();
-        $totalSantri = Santri::count();
+        $totalSantri = $kelas->sum('santris_count');
         $tingkat = $kelas->groupBy('tingkat')->count();
 
         return Inertia::render('Dashboard/Classes/SingleClass', [
@@ -358,5 +370,3 @@ class DashboardController extends Controller
         ]);
     }
 }
-
-
