@@ -2,64 +2,51 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Santri;
+use App\Exports\SantriTemplateExport;
+use App\Imports\SantriImport;
 use App\Models\Kelas;
+use App\Models\Santri;
+use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SantriController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Props halaman Data Santri (dipakai juga oleh DashboardController::santri).
      */
-    public function index()
+    public static function dataHalaman(): array
     {
-        $santris = Santri::with('kelas')
-            ->latest()
-            ->get();
-
-        // ✅ AMBIL DATA KELAS UNTUK FILTER DAN DROPDOWN
-        $kelas = Kelas::orderBy('tingkat')
-            ->orderBy('nama_kelas')
-            ->get();
-
-        return Inertia::render('Dashboard/Santri/Index', [
-            'santris' => $santris,
-            'kelas' => $kelas, // <-- INI YANG HARUS DITAMBAHKAN!
-        ]);
+        return [
+            'santris' => Santri::with(['kelas', 'tahunAjaran'])->latest()->get(),
+            'kelas' => Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get(),
+            'tahunAjarans' => TahunAjaran::orderByDesc('nama')->get(),
+        ];
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
+    public function index()
+    {
+        return Inertia::render('Dashboard/Santri/Index', self::dataHalaman());
+    }
+
     public function create()
     {
-        $kelas = Kelas::orderBy('tingkat')
-            ->orderBy('nama_kelas')
-            ->get();
-
-        return Inertia::render('Dashboard/Santri/Index', [
-            'kelas' => $kelas,
-            'showModal' => true, // Flag untuk buka modal otomatis
+        return Inertia::render('Dashboard/Santri/Index', self::dataHalaman() + [
+            'showModal' => true,
             'isEditing' => false,
         ]);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Menyimpan santri baru.
+     * Hanya NIS, nama, dan jenis kelamin yang wajib (sama dengan form di halaman).
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'nis'             => 'required|string|max:50|unique:santris,nis',
-            'nama'            => 'required|string|max:255',
-            'jenis_kelamin'   => 'required|in:1,2',
-            'tempat_lahir'    => 'required|string|max:255',
-            'tanggal_lahir'   => 'required|date',
-            'alamat'          => 'required|string',
-            'no_hp'           => 'nullable|string|max:20',
-            'kelas_id'        => 'required|exists:kelas,id',
-        ]);
+        $validated = $request->validate($this->aturan());
+
+        $validated['tahun_ajaran_id'] ??= TahunAjaran::aktif()?->id;
 
         Santri::create($validated);
 
@@ -68,50 +55,27 @@ class SantriController extends Controller
             ->with('success', 'Data santri berhasil ditambahkan.');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(Santri $santri)
     {
-        $santri->load('kelas');
+        $santri->load(['kelas', 'tahunAjaran']);
 
         return Inertia::render('Dashboard/Santri/Show', [
             'santri' => $santri,
         ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(Santri $santri)
     {
-        $kelas = Kelas::orderBy('tingkat')
-            ->orderBy('nama_kelas')
-            ->get();
-
-        return Inertia::render('Dashboard/Santri/Index', [
+        return Inertia::render('Dashboard/Santri/Index', self::dataHalaman() + [
             'santri' => $santri,
-            'kelas' => $kelas,
             'showModal' => true,
             'isEditing' => true,
         ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, Santri $santri)
     {
-        $validated = $request->validate([
-            'nis'             => 'required|string|max:50|unique:santris,nis,' . $santri->id,
-            'nama'            => 'required|string|max:255',
-            'jenis_kelamin'   => 'required|in:1,2',
-            'tempat_lahir'    => 'required|string|max:255',
-            'tanggal_lahir'   => 'required|date',
-            'alamat'          => 'required|string',
-            'no_hp'           => 'nullable|string|max:20',
-            'kelas_id'        => 'required|exists:kelas,id',
-        ]);
+        $validated = $request->validate($this->aturan($santri->id));
 
         $santri->update($validated);
 
@@ -120,9 +84,6 @@ class SantriController extends Controller
             ->with('success', 'Data santri berhasil diperbarui.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Santri $santri)
     {
         $santri->delete();
@@ -130,5 +91,80 @@ class SantriController extends Controller
         return redirect()
             ->route('dashboard.santri')
             ->with('success', 'Data santri berhasil dihapus.');
+    }
+
+    /**
+     * Import Excel data santri (kelas & tahun ajaran ikut diproses).
+     */
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file_excel'      => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
+        ]);
+
+        $import = new SantriImport($request->filled('tahun_ajaran_id') ? (int) $request->tahun_ajaran_id : null);
+
+        try {
+            Excel::import($import, $request->file('file_excel'));
+        } catch (\Throwable $e) {
+            return back()->withErrors(['file_excel' => 'Import gagal: ' . $e->getMessage()]);
+        }
+
+        $l = $import->laporan;
+
+        $pesan = "Import santri selesai: {$l['baru']} santri baru, {$l['diperbarui']} diperbarui, {$l['kelas_baru']} kelas baru"
+            . (count($l['gagal']) ? ', ' . count($l['gagal']) . ' baris dilewati.' : '.');
+
+        return back()
+            ->with('success', $pesan)
+            ->with('warning', $l['gagal']);
+    }
+
+    /**
+     * Unduh template Excel import santri.
+     */
+    public function template()
+    {
+        return Excel::download(new SantriTemplateExport(), 'template-import-santri.xlsx');
+    }
+
+    /**
+     * Tambah tahun ajaran baru dari halaman Data Santri.
+     */
+    public function storeTahunAjaran(Request $request)
+    {
+        $validated = $request->validate([
+            'nama'     => ['required', 'string', 'max:20', 'regex:/^\d{4}\/\d{4}$/', 'unique:tahun_ajarans,nama'],
+            'is_aktif' => 'nullable|boolean',
+        ], [
+            'nama.regex' => 'Format tahun ajaran harus seperti 2026/2027.',
+        ]);
+
+        if (! empty($validated['is_aktif'])) {
+            TahunAjaran::query()->update(['is_aktif' => false]);
+        }
+
+        TahunAjaran::create([
+            'nama'     => $validated['nama'],
+            'is_aktif' => (bool) ($validated['is_aktif'] ?? false),
+        ]);
+
+        return back()->with('success', 'Tahun ajaran berhasil ditambahkan.');
+    }
+
+    private function aturan(?int $ignoreId = null): array
+    {
+        return [
+            'nis'             => 'required|string|max:50|unique:santris,nis' . ($ignoreId ? ',' . $ignoreId : ''),
+            'nama'            => 'required|string|max:255',
+            'jenis_kelamin'   => 'required|in:1,2',
+            'tempat_lahir'    => 'nullable|string|max:255',
+            'tanggal_lahir'   => 'nullable|date',
+            'alamat'          => 'nullable|string',
+            'no_hp'           => 'nullable|string|max:20',
+            'kelas_id'        => 'required|exists:kelas,id',
+            'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
+        ];
     }
 }

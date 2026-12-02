@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Santri extends Model
 {
-        protected $fillable = [
+    protected $fillable = [
         'nis',
         'nama',
         'jenis_kelamin',
@@ -15,11 +15,17 @@ class Santri extends Model
         'alamat',
         'no_hp',
         'kelas_id',
+        'tahun_ajaran_id',
     ];
 
     public function kelas()
     {
-    return $this->belongsTo(Kelas::class);
+        return $this->belongsTo(Kelas::class);
+    }
+
+    public function tahunAjaran()
+    {
+        return $this->belongsTo(TahunAjaran::class, 'tahun_ajaran_id');
     }
 
     public function kelasSantris()
@@ -29,6 +35,6 @@ class Santri extends Model
 
     public function absensis()
     {
-    return $this->hasMany(Absensi::class);
+        return $this->hasMany(Absensi::class);
     }
 }

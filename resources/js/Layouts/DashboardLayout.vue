@@ -1,6 +1,6 @@
 <!-- resources/js/Layouts/DashboardLayout.vue -->
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Link, usePage, router } from '@inertiajs/vue3';
 
 // Props
@@ -99,22 +99,40 @@ const handleLogout = () => {
 
 // Tahun saat ini untuk footer
 const currentYear = new Date().getFullYear();
+
+// Sidebar di HP/tablet berupa drawer (buka dengan tombol menu, tutup otomatis saat pindah halaman)
+const sidebarOpen = ref(false);
+const closeSidebar = () => { sidebarOpen.value = false; };
+watch(() => page.url, closeSidebar);
 </script>
 
 <template>
     <div class="min-h-screen bg-gray-100 flex flex-col">
+        <!-- Overlay gelap saat drawer terbuka (hanya HP/tablet) -->
+        <div v-if="sidebarOpen" class="fixed inset-0 bg-black/40 z-30 lg:hidden" @click="closeSidebar"></div>
+
         <!-- Sidebar -->
-        <div class="w-64 bg-white shadow-lg flex flex-col fixed h-full">
+        <div
+            class="w-64 bg-white shadow-lg flex flex-col fixed inset-y-0 left-0 z-40 transform transition-transform duration-200 ease-in-out lg:translate-x-0"
+            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+        >
             <!-- Logo -->
             <div class="p-4 border-b border-gray-200">
-                <div class="flex items-center space-x-3">
-                    <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">
-                        {{ getLogoInitials() }}
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-10 h-10 shrink-0 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">
+                            {{ getLogoInitials() }}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="font-bold text-gray-800 text-sm truncate">{{ getLogoName() }}</div>
+                            <div class="text-xs text-gray-500">{{ getRole() }}</div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="font-bold text-gray-800 text-sm">{{ getLogoName() }}</div>
-                        <div class="text-xs text-gray-500">{{ getRole() }}</div>
-                    </div>
+                    <button class="lg:hidden p-1 text-gray-500 hover:text-gray-700" @click="closeSidebar" aria-label="Tutup menu">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
                 </div>
             </div>
 
@@ -202,28 +220,39 @@ const currentYear = new Date().getFullYear();
         </div>
 
         <!-- Main Content -->
-        <div class="ml-64 flex-1 flex flex-col min-h-screen">
+        <div class="lg:ml-64 flex-1 flex flex-col min-h-screen min-w-0">
             <!-- Header -->
-            <div class="bg-white shadow-sm">
-                <div class="px-6 py-4">
-                    <h2 class="text-xl font-semibold text-gray-800">{{ headerTitle }}</h2>
-                    <p class="text-sm text-gray-500">{{ getGreeting() }}</p>
+            <div class="bg-white shadow-sm sticky top-0 z-20">
+                <div class="px-4 sm:px-6 py-3 sm:py-4 flex items-center gap-3">
+                    <button
+                        class="lg:hidden p-2 -ml-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                        @click="sidebarOpen = true"
+                        aria-label="Buka menu"
+                    >
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <div class="min-w-0">
+                        <h2 class="text-lg sm:text-xl font-semibold text-gray-800 truncate">{{ headerTitle }}</h2>
+                        <p class="text-xs sm:text-sm text-gray-500 truncate">{{ getGreeting() }}</p>
+                    </div>
                 </div>
             </div>
 
             <!-- Content -->
-            <div class="flex-1 p-6">
+            <div class="flex-1 p-4 sm:p-6 min-w-0">
                 <slot></slot>
             </div>
 
             <!-- FOOTER -->
             <footer class="bg-white border-t border-gray-200 mt-auto">
-                <div class="px-6 py-4">
-                    <div class="flex flex-col sm:flex-row justify-between items-center text-sm text-gray-600">
+                <div class="px-4 sm:px-6 py-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-center text-sm text-gray-600 gap-2">
                         <div>
                             &copy; {{ currentYear }} All rights reserved.
                         </div>
-                        <div class="flex space-x-4 mt-2 sm:mt-0">
+                        <div class="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-2 sm:mt-0">
                             <Link href="#" class="hover:text-gray-900 transition-colors">
                                 Privacy Policy
                             </Link>

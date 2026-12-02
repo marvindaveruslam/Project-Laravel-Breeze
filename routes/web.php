@@ -55,6 +55,14 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
 
         // Import Excel Kelas & Guru
         Route::post('classes/import', [KelasController::class, 'import'])->name('classes.import');
+
+        // Import Excel daftar guru / wali kelas / pelajaran
+        Route::post('guru/import', [GuruController::class, 'import'])->name('guru.import');
+
+        // Import Excel santri + template + tahun ajaran
+        Route::post('santri/import', [SantriController::class, 'import'])->name('santri.import');
+        Route::get('santri/template', [SantriController::class, 'template'])->name('santri.template');
+        Route::post('tahun-ajaran', [SantriController::class, 'storeTahunAjaran'])->name('tahun-ajaran.store');
     });
 
     // --- MODUL KELAS (ADMIN, OPERATOR, WALIKELAS) ---

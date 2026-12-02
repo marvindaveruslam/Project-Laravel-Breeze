@@ -128,13 +128,7 @@ class DashboardController extends Controller
      */
     public function santri(Request $request): Response
     {
-        $santris = Santri::with('kelas')->latest()->get();
-        $kelas = Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get();
-
-        return Inertia::render('Dashboard/Santri/Index', [
-            'santris' => $santris,
-            'kelas' => $kelas,
-        ]);
+        return Inertia::render('Dashboard/Santri/Index', SantriController::dataHalaman());
     }
 
     /**
@@ -142,11 +136,7 @@ class DashboardController extends Controller
      */
     public function guru(Request $request): Response
     {
-        $gurus = Guru::latest()->get();
-
-        return Inertia::render('Dashboard/Guru/Index', [
-            'gurus' => $gurus,
-        ]);
+        return Inertia::render('Dashboard/Guru/Index', GuruController::dataHalaman());
     }
 
     /**

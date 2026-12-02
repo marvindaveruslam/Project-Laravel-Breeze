@@ -38,7 +38,6 @@ class KelasGuruController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'nip' => 'nullable|string|max:30|unique:gurus,nip',
-            'jenis_kelamin' => 'required|in:1,2',
             'no_hp' => 'nullable|string|max:20',
             'alamat' => 'nullable|string',
         ]);
@@ -78,7 +77,6 @@ class KelasGuruController extends Controller
         $validated = $request->validate([
             'nama' => 'required|string|max:255',
             'nip' => 'nullable|string|max:30|unique:gurus,nip,' . $guru->id,
-            'jenis_kelamin' => 'required|in:1,2',
             'no_hp' => 'nullable|string|max:20',
             'alamat' => 'nullable|string',
         ]);

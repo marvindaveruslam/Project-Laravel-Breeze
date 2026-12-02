@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Kelas;
 use App\Models\Guru;
+use App\Models\Mapel;
+use App\Support\KelasNormalizer;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Imports\GuruKelasImport;
@@ -34,8 +37,6 @@ class KelasController extends Controller
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:255',
             'tingkat' => 'required|string|max:50',
-            'kode_kelas' => 'nullable|string|max:50|unique:kelas,kode_kelas',
-            'deskripsi' => 'nullable|string',
         ]);
 
         Kelas::create($validated);
@@ -56,11 +57,12 @@ class KelasController extends Controller
 
         return Inertia::render('Dashboard/Classes/DetailClass', [
             'kelas' => $kelas,
-            'daftarGuru' => $daftarGuru
+            'daftarGuru' => $daftarGuru,
+            'daftarMapel' => Mapel::orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
-    // Menyimpan Guru/Jadwal ke Kelas
+    // Menyimpan Guru/Jadwal ke Kelas (PENGAMPU; tidak mengubah wali kelas)
     public function storeGuru(Request $request, Kelas $kelas)
     {
         $validated = $request->validate([
@@ -71,9 +73,26 @@ class KelasController extends Controller
             'jam_selesai' => 'required|after:jam_mulai',
         ]);
 
+        // Nama mapel harus ada di master, dan guru maksimal mengampu 3 mapel
+        $mapel = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
+
+        // Guru boleh mengajar banyak kelas, tapi jangan dobel di kelas + mapel + hari + jam yang sama
+        $dobel = $kelas->gurus()
+            ->where('gurus.id', $validated['guru_id'])
+            ->wherePivot('mata_pelajaran', $mapel)
+            ->wherePivot('hari', $validated['hari'])
+            ->wherePivot('jam_mulai', $validated['jam_mulai'])
+            ->exists();
+
+        if ($dobel) {
+            throw ValidationException::withMessages([
+                'mata_pelajaran' => 'Guru ini sudah dijadwalkan untuk mata pelajaran, hari, dan jam yang sama di kelas ini.',
+            ]);
+        }
+
         // Simpan ke tabel pivot kelas_guru
         $kelas->gurus()->attach($validated['guru_id'], [
-            'mata_pelajaran' => $validated['mata_pelajaran'],
+            'mata_pelajaran' => $mapel,
             'hari' => $validated['hari'],
             'jam_mulai' => $validated['jam_mulai'],
             'jam_selesai' => $validated['jam_selesai'],
@@ -92,6 +111,9 @@ class KelasController extends Controller
             'jam_mulai' => 'required',
             'jam_selesai' => 'required|after:jam_mulai',
         ]);
+
+        // Nama mapel harus ada di master (paten)
+        $validated['mata_pelajaran'] = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
 
         // Cek apakah relasi guru-kelas ini ada
         $existing = $kelas->gurus()->where('guru_id', $guruId)->first();
@@ -159,6 +181,33 @@ class KelasController extends Controller
         return back()->with('success', 'Walikelas berhasil diperbarui.');
     }
 
+    /**
+     * Mapel hanya boleh dari master `mapels` (nama paten) dan guru maksimal 3 mapel.
+     * Mengembalikan nama resmi dari master.
+     */
+    private function mapelPaten(string $input, int $guruId): string
+    {
+        $dicari = KelasNormalizer::mapel($input);
+
+        $mapel = Mapel::whereRaw('LOWER(nama) = ?', [mb_strtolower($dicari)])->first()
+            ?? Mapel::whereRaw('LOWER(nama) = ?', [mb_strtolower(KelasNormalizer::bersihkan($input))])->first();
+
+        if (! $mapel) {
+            throw ValidationException::withMessages([
+                'mata_pelajaran' => 'Mata pelajaran "' . $input . '" tidak ada di daftar. Pilih dari saran yang tersedia.',
+            ]);
+        }
+
+        $guru = Guru::findOrFail($guruId);
+        if (! $guru->tambahMapel($mapel->id)) {
+            throw ValidationException::withMessages([
+                'mata_pelajaran' => $guru->nama . ' sudah mengampu ' . Guru::MAKS_MAPEL . ' mata pelajaran (batas maksimal).',
+            ]);
+        }
+
+        return $mapel->nama;
+    }
+
     private function syncWalikelasRole($guruId): void
     {
         if (! $guruId) {
@@ -188,8 +237,6 @@ class KelasController extends Controller
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:255',
             'tingkat' => 'required|string|max:50',
-            'kode_kelas' => 'nullable|string|max:50|unique:kelas,kode_kelas,' . $kelas->id,
-            'deskripsi' => 'nullable|string',
         ]);
 
         $kelas->update($validated);

@@ -12,22 +12,37 @@ class Kelas extends Model
     protected $fillable = [
         'nama_kelas',
         'tingkat',
-        'rombel',       
-        'walikelas_id', 
+        'is_tahfidz',
+        'walikelas_id',
+    ];
+
+    protected $casts = [
+        'is_tahfidz' => 'boolean',
     ];
 
     /**
-     * Relasi ke Santri (Siswa) melalui tabel pivot kelas_santri
+     * Kelas yang namanya mengandung "tahfidz" otomatis ditandai sebagai kelas Tahfidz.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Kelas $kelas) {
+            if (str_contains(mb_strtolower((string) $kelas->nama_kelas), 'tahfidz')) {
+                $kelas->is_tahfidz = true;
+            }
+        });
+    }
+
+    /**
+     * Relasi ke Santri. Santri menyimpan kelas_id langsung di tabel santris,
+     * sehingga relasinya hasMany (sebelumnya salah memakai pivot + model Student).
      */
     public function santris()
     {
-        return $this->belongsToMany(Student::class, 'kelas_santri', 'kelas_id', 'santri_id')
-                    ->withTimestamps();
+        return $this->hasMany(Santri::class, 'kelas_id');
     }
 
     /**
      * Relasi ke Guru Pengajar (Many-to-Many)
-     * DIUBAH: Dari User::class menjadi Guru::class
      */
     public function gurus()
     {
@@ -38,7 +53,6 @@ class Kelas extends Model
 
     /**
      * Relasi ke Walikelas (1 Kelas punya 1 Wali Kelas)
-     * DIUBAH: Dari User::class menjadi Guru::class
      */
     public function walikelas()
     {
@@ -51,5 +65,10 @@ class Kelas extends Model
     public function absensis()
     {
         return $this->hasMany(Absensi::class);
+    }
+
+    public function scopeTahfidz($query)
+    {
+        return $query->where('is_tahfidz', true);
     }
 }

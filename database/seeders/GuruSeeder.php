@@ -6,6 +6,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Guru;
 use App\Models\Kelas;
+use App\Models\Mapel;
 
 class GuruSeeder extends Seeder
 {
@@ -14,24 +15,24 @@ class GuruSeeder extends Seeder
         // ==========================================
         // 1. BUAT GURU MAPEL (GURU BIASA)
         // ==========================================
-        // jenis_kelamin: 1 = Laki-laki, 0 = Perempuan
         $guruMapel = [
-            ['nama' => 'Ustadz Ahmad Fauzi', 'nip' => '198001012001', 'jenis_kelamin' => 1, 'role' => 'guru_mapel', 'mata_pelajaran' => 'Fiqih'],
-            ['nama' => 'Ustadzah Siti Aminah', 'nip' => '198502022002', 'jenis_kelamin' => 0, 'role' => 'guru_mapel', 'mata_pelajaran' => 'Bahasa Arab'],
-            ['nama' => 'Ustadz Budi Santoso', 'nip' => '199003032003', 'jenis_kelamin' => 1, 'role' => 'guru_mapel', 'mata_pelajaran' => 'Matematika'],
-            ['nama' => 'Ustadzah Nur Hidayah', 'nip' => '199204042004', 'jenis_kelamin' => 0, 'role' => 'guru_mapel', 'mata_pelajaran' => 'Bahasa Indonesia'],
+            ['nama' => 'Ustadz Ahmad Fauzi', 'nip' => '198001012001', 'role' => 'guru_mapel', 'mata_pelajaran' => 'Fiqih'],
+            ['nama' => 'Ustadzah Siti Aminah', 'nip' => '198502022002', 'role' => 'guru_mapel', 'mata_pelajaran' => 'Bahasa Arab'],
+            ['nama' => 'Ustadz Budi Santoso', 'nip' => '199003032003', 'role' => 'guru_mapel', 'mata_pelajaran' => 'Matematika'],
+            ['nama' => 'Ustadzah Nur Hidayah', 'nip' => '199204042004', 'role' => 'guru_mapel', 'mata_pelajaran' => 'Bahasa Indonesia'],
         ];
 
         foreach ($guruMapel as $guru) {
-            Guru::updateOrCreate(
+            $model = Guru::updateOrCreate(
                 ['nip' => $guru['nip']],
                 [
                     'nama' => $guru['nama'],
-                    'jenis_kelamin' => $guru['jenis_kelamin'],
                     'role' => $guru['role'],
-                    'mata_pelajaran' => $guru['mata_pelajaran'],
                 ]
             );
+
+            $mapel = Mapel::firstOrCreate(['nama' => $guru['mata_pelajaran']]);
+            $model->setMapel([$mapel->id]);
         }
 
         // ==========================================
@@ -54,10 +55,7 @@ class GuruSeeder extends Seeder
                 ['nip' => $nipWalikelas],
                 [
                     'nama' => $namaWalikelas,
-                    // Selang-seling: index genap = L (1), ganjil = P (0)
-                    'jenis_kelamin' => ($index % 2 == 0) ? 1 : 0,
                     'role' => 'walikelas',
-                    'mata_pelajaran' => 'Wali Kelas',
                 ]
             );
 

@@ -8,6 +8,7 @@ import Swal from 'sweetalert2';
 const props = defineProps({
     santris: Array,
     kelas: Array,
+    tahunAjarans: { type: Array, default: () => [] },
     flash: Object
 });
 
@@ -31,6 +32,7 @@ const Toast = Swal.mixin({
 // ============================================
 const santris = ref(props.santris || []);
 const kelasList = ref(props.kelas || []);
+const tahunAjaranList = computed(() => props.tahunAjarans || []);
 
 // ============================================
 // FUNGSI HELPER UNTUK JENIS KELAMIN
@@ -92,6 +94,13 @@ const isEdit = ref(false);
 const currentId = ref(null);
 const isLoading = ref(false);
 const filterKelas = ref('');
+const filterTahunAjaran = ref('');
+const showImport = ref(false);
+const fileExcel = ref(null);
+const importTahunAjaranId = ref('');
+const importError = ref('');
+const showTahunAjaran = ref(false);
+const formTahunAjaran = ref({ nama: '', is_aktif: false });
 
 // Form data - SESUAI DENGAN MODEL
 const formData = ref({
@@ -103,6 +112,7 @@ const formData = ref({
     alamat: '',
     no_hp: '',
     kelas_id: '',
+    tahun_ajaran_id: '',
 });
 
 // ============================================
@@ -123,6 +133,11 @@ const filteredSantris = computed(() => {
     // Filter by kelas
     if (filterKelas.value) {
         data = data.filter(item => item.kelas_id == filterKelas.value);
+    }
+
+    // Filter by tahun ajaran
+    if (filterTahunAjaran.value) {
+        data = data.filter(item => item.tahun_ajaran_id == filterTahunAjaran.value);
     }
 
     return data;
@@ -188,9 +203,13 @@ const formatDate = (date) => {
     });
 };
 
+// Tahun ajaran aktif dipakai sebagai nilai awal saat menambah santri
+const aktifId = () => tahunAjaranList.value.find(t => t.is_aktif)?.id || '';
+
 const resetFilters = () => {
     searchQuery.value = '';
     filterKelas.value = '';
+    filterTahunAjaran.value = '';
     currentPage.value = 1;
 };
 
@@ -207,6 +226,7 @@ const resetForm = () => {
         alamat: '',
         no_hp: '',
         kelas_id: '',
+        tahun_ajaran_id: aktifId(),
     };
 };
 
@@ -231,16 +251,17 @@ const editSantri = (id) => {
             alamat: item.alamat || '',
             no_hp: item.no_hp || '',
             kelas_id: item.kelas_id || '',
+            tahun_ajaran_id: item.tahun_ajaran_id || '',
         };
         showModal.value = true;
     }
 };
 
 const saveSantri = () => {
-    if (!formData.value.nis || !formData.value.nama || !formData.value.jenis_kelamin) {
+    if (!formData.value.nis || !formData.value.nama || !formData.value.jenis_kelamin || !formData.value.kelas_id) {
         Toast.fire({
             icon: 'warning',
-            title: '⚠️ NIS, Nama, dan Jenis Kelamin wajib diisi!'
+            title: '⚠️ NIS, Nama, Jenis Kelamin, dan Kelas wajib diisi!'
         });
         return;
     }
@@ -350,6 +371,77 @@ const closeModal = () => {
     resetForm();
 };
 
+watch([searchQuery, filterKelas, filterTahunAjaran], () => { currentPage.value = 1; });
+
+const visiblePages = computed(() => {
+    const total = Math.max(1, totalPages.value);
+    let start = Math.max(1, currentPage.value - 2);
+    const end = Math.min(total, start + 4);
+    start = Math.max(1, end - 4);
+    const pages = [];
+    for (let i = start; i <= end; i++) pages.push(i);
+    return pages;
+});
+
+// ============================================
+// IMPORT EXCEL & TAHUN AJARAN
+// ============================================
+const errorText = (errors, fallback) => {
+    const messages = errors && typeof errors === 'object' ? Object.values(errors).flat() : [];
+    return messages.length ? messages.join(' ') : fallback;
+};
+
+const openImport = () => {
+    importTahunAjaranId.value = aktifId();
+    fileExcel.value = null;
+    importError.value = '';
+    showImport.value = true;
+};
+
+const closeImport = () => {
+    showImport.value = false;
+    fileExcel.value = null;
+    importError.value = '';
+};
+
+const onFileChange = (e) => {
+    fileExcel.value = e.target.files[0] || null;
+    importError.value = '';
+};
+
+const submitImport = () => {
+    if (!fileExcel.value) {
+        importError.value = 'Pilih file Excel (.xlsx) terlebih dahulu.';
+        return;
+    }
+    isLoading.value = true;
+    router.post(route('santri.import'), {
+        file_excel: fileExcel.value,
+        tahun_ajaran_id: importTahunAjaranId.value || null,
+    }, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => closeImport(),
+        onError: (errors) => { importError.value = errorText(errors, 'Import gagal.'); },
+        onFinish: () => { isLoading.value = false; },
+    });
+};
+
+const submitTahunAjaran = () => {
+    if (!/^\d{4}\/\d{4}$/.test(formTahunAjaran.value.nama)) {
+        Toast.fire({ icon: 'warning', title: 'Format tahun ajaran harus seperti 2026/2027' });
+        return;
+    }
+    router.post(route('tahun-ajaran.store'), formTahunAjaran.value, {
+        preserveScroll: true,
+        onSuccess: () => {
+            showTahunAjaran.value = false;
+            formTahunAjaran.value = { nama: '', is_aktif: false };
+        },
+        onError: (errors) => Toast.fire({ icon: 'error', title: errorText(errors, 'Gagal menambah tahun ajaran') }),
+    });
+};
+
 const goToPage = (page) => {
     if (page >= 1 && page <= totalPages.value) {
         currentPage.value = page;
@@ -383,7 +475,17 @@ watch(() => props.flash, (newFlash) => {
             title: newFlash.error
         });
     }
-}, { deep: true });
+    if (Array.isArray(newFlash?.warning) && newFlash.warning.length) {
+        const items = newFlash.warning.slice(0, 30)
+            .map(w => `<li style="margin-bottom:6px">${String(w).replace(/</g, '&lt;')}</li>`).join('');
+        Swal.fire({
+            icon: 'warning',
+            title: 'Baris yang dilewati saat import',
+            html: `<ul style="text-align:left;font-size:14px;padding-left:18px;list-style:disc">${items}</ul>`,
+            confirmButtonText: 'Mengerti',
+        });
+    }
+}, { deep: true, immediate: true });
 </script>
 
 <template>
@@ -397,7 +499,7 @@ watch(() => props.flash, (newFlash) => {
         <!-- ========================================== -->
         <!-- STATISTIK CARDS (4 KARTU)                  -->
         <!-- ========================================== -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-6">
             <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 hover:shadow-md transition">
                 <div class="flex items-center justify-between">
                     <div>
@@ -490,6 +592,15 @@ watch(() => props.flash, (newFlash) => {
                             {{ kelas.nama_kelas }}
                         </option>
                     </select>
+                    <select 
+                        v-model="filterTahunAjaran"
+                        class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <option value="">Semua Tahun Ajaran</option>
+                        <option v-for="t in tahunAjaranList" :key="t.id" :value="t.id">
+                            {{ t.nama }}{{ t.is_aktif ? ' (aktif)' : '' }}
+                        </option>
+                    </select>
                     <button 
                         @click="resetFilters"
                         class="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 transition"
@@ -509,6 +620,18 @@ watch(() => props.flash, (newFlash) => {
                         </svg>
                         Tambah Santri
                     </button>
+                    <button 
+                        @click="openImport"
+                        class="px-4 py-1.5 text-sm rounded-lg border border-green-600 text-green-700 hover:bg-green-50 transition"
+                    >
+                        Import Excel
+                    </button>
+                    <button 
+                        @click="showTahunAjaran = true"
+                        class="px-4 py-1.5 text-sm rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition"
+                    >
+                        + Tahun Ajaran
+                    </button>
                 </div>
             </div>
 
@@ -522,6 +645,7 @@ watch(() => props.flash, (newFlash) => {
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">JK</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Kelas</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tahun Ajaran</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No HP</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
                         </tr>
@@ -550,6 +674,7 @@ watch(() => props.flash, (newFlash) => {
                                 </span>
                                 <span v-else class="text-gray-400">-</span>
                             </td>
+                            <td class="px-6 py-4 text-sm text-gray-600 whitespace-nowrap">{{ item.tahun_ajaran?.nama || '-' }}</td>
                             <td class="px-6 py-4 text-sm text-gray-600">{{ item.no_hp || '-' }}</td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-1">
@@ -577,7 +702,7 @@ watch(() => props.flash, (newFlash) => {
                             </td>
                         </tr>
                         <tr v-if="paginatedSantris.length === 0">
-                            <td colspan="7" class="px-6 py-8 text-center text-gray-500">
+                            <td colspan="8" class="px-6 py-8 text-center text-gray-500">
                                 <svg class="h-12 w-12 mx-auto text-gray-300 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
@@ -604,7 +729,7 @@ watch(() => props.flash, (newFlash) => {
                         ← Prev
                     </button>
                     <button 
-                        v-for="page in totalPages" 
+                        v-for="page in visiblePages" 
                         :key="page"
                         @click="goToPage(page)"
                         class="px-3 py-1 text-sm rounded-lg transition"
@@ -692,8 +817,8 @@ watch(() => props.flash, (newFlash) => {
                 </div>
 
                 <!-- Form -->
-                <div class="p-6 space-y-4">
-                    <div class="grid grid-cols-2 gap-4">
+                <div class="p-4 sm:p-6 space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">NIS *</label>
                             <input 
@@ -727,7 +852,7 @@ watch(() => props.flash, (newFlash) => {
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Kelas *</label>
                             <select 
                                 v-model="formData.kelas_id"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -735,6 +860,19 @@ watch(() => props.flash, (newFlash) => {
                                 <option value="">Pilih Kelas</option>
                                 <option v-for="kelas in kelasList" :key="kelas.id" :value="kelas.id">
                                     {{ kelas.nama_kelas }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Ajaran</label>
+                            <select 
+                                v-model="formData.tahun_ajaran_id"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="">Pilih Tahun Ajaran</option>
+                                <option v-for="t in tahunAjaranList" :key="t.id" :value="t.id">
+                                    {{ t.nama }}{{ t.is_aktif ? ' (aktif)' : '' }}
                                 </option>
                             </select>
                         </div>
@@ -797,6 +935,62 @@ watch(() => props.flash, (newFlash) => {
                         <div v-if="isLoading" class="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
                         {{ isEdit ? 'Update' : 'Simpan' }}
                     </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL IMPORT EXCEL SANTRI -->
+        <div v-if="showImport" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="closeImport">
+            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center p-4 sm:p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800">Import Santri dari Excel</h3>
+                    <button @click="closeImport" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                </div>
+                <div class="p-4 sm:p-6 space-y-4 text-sm text-gray-600">
+                    <p>Kolom: <b>nis, nama, jenis_kelamin</b> (L/P), tempat_lahir, tanggal_lahir, alamat, no_hp, <b>kelas</b>, tahun_ajaran.
+                       NIS yang sudah ada akan diperbarui, kelas yang belum ada dibuat otomatis.</p>
+                    <a :href="route('santri.template')" class="inline-block text-blue-600 hover:underline">Unduh template Excel</a>
+                    <div>
+                        <label class="block font-medium text-gray-700 mb-1">Tahun ajaran (jika kolom di Excel kosong)</label>
+                        <select v-model="importTahunAjaranId" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                            <option value="">Pakai tahun ajaran aktif</option>
+                            <option v-for="t in tahunAjaranList" :key="t.id" :value="t.id">{{ t.nama }}{{ t.is_aktif ? ' (aktif)' : '' }}</option>
+                        </select>
+                    </div>
+                    <input type="file" accept=".xlsx,.xls,.csv" @change="onFileChange"
+                           class="block w-full text-sm border border-gray-300 rounded-lg cursor-pointer file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-gray-100 file:text-gray-700">
+                    <p v-if="importError" class="text-red-600">{{ importError }}</p>
+                </div>
+                <div class="flex justify-end gap-3 p-4 sm:p-6 border-t border-gray-200">
+                    <button @click="closeImport" :disabled="isLoading" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Batal</button>
+                    <button @click="submitImport" :disabled="isLoading" class="px-4 py-2 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50">
+                        {{ isLoading ? 'Mengimport...' : 'Import' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL TAMBAH TAHUN AJARAN -->
+        <div v-if="showTahunAjaran" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="showTahunAjaran = false">
+            <div class="bg-white rounded-xl shadow-xl max-w-sm w-full">
+                <div class="flex justify-between items-center p-4 sm:p-6 border-b border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800">Tambah Tahun Ajaran</h3>
+                    <button @click="showTahunAjaran = false" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                </div>
+                <div class="p-4 sm:p-6 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tahun Ajaran</label>
+                        <input v-model="formTahunAjaran.nama" type="text" placeholder="2027/2028"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <input v-model="formTahunAjaran.is_aktif" type="checkbox" class="rounded border-gray-300">
+                        Jadikan tahun ajaran aktif
+                    </label>
+                </div>
+                <div class="flex justify-end gap-3 p-4 sm:p-6 border-t border-gray-200">
+                    <button @click="showTahunAjaran = false" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Batal</button>
+                    <button @click="submitTahunAjaran" class="px-4 py-2 text-sm text-white bg-blue-600 rounded-lg hover:bg-blue-700">Simpan</button>
                 </div>
             </div>
         </div>

@@ -4,6 +4,8 @@ namespace App\Imports;
 
 use App\Models\Kelas;
 use App\Models\Guru;
+use App\Models\Mapel;
+use App\Support\KelasNormalizer;
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
@@ -20,18 +22,20 @@ class GuruKelasImport implements ToModel, WithHeadingRow
         );
 
         // Ambil nama mapel dari Excel (antisipasi typo 'mata_pelajar' atau 'mata_pelajaran')
-        $mapel = $row['mata_pelajaran'] ?? $row['mata_pelajar'] ?? 'Umum';
+        $mapel = KelasNormalizer::mapel($row['mata_pelajaran'] ?? $row['mata_pelajar'] ?? 'Umum');
+        $masterMapel = Mapel::firstOrCreate(['nama' => $mapel]);
 
         // 2. Cari atau buat guru berdasarkan nama_guru
         $guru = Guru::firstOrCreate(
             ['nama' => $row['nama_guru']],
             [
                 // NIP DIBUAT UNIK OTOMATIS AGAR TIDAK ERROR "Duplicate entry"
-                'nip'            => 'NIP-' . uniqid(), 
-                'jenis_kelamin'  => 1, // 1 = Laki-laki (sesuaikan dengan database)
-                'mata_pelajaran' => $mapel
+                'nip' => 'NIP-' . uniqid(),
             ]
         );
+
+        // Mapel guru lewat tabel guru_mapel (maks. 3); tidak error bila sudah penuh
+        $guru->tambahMapel($masterMapel->id);
 
         // 3. Jika guru ditandai sebagai walikelas (is_walikelas == 1)
         if (isset($row['is_walikelas']) && $row['is_walikelas'] == 1) {

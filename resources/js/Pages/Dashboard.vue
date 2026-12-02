@@ -76,7 +76,6 @@ const resetFormSantri = () => {
 const formGuru = ref({
     nama: '',
     nip: '',
-    jenis_kelamin: '',
     no_hp: '',
     alamat: '',
 });
@@ -85,7 +84,6 @@ const resetFormGuru = () => {
     formGuru.value = {
         nama: '',
         nip: '',
-        jenis_kelamin: '',
         no_hp: '',
         alamat: '',
     };
@@ -174,7 +172,7 @@ const openSantriModal = () => {
 
 const submitSantri = () => {
     // Validasi
-    if (!formSantri.value.nis || !formSantri.value.nama || !formSantri.value.jenis_kelamin) {
+    if (!formSantri.value.nis || !formSantri.value.nama || !formSantri.value.jenis_kelamin || !formSantri.value.kelas_id) {
         Toast.fire({
             icon: 'warning',
             title: '⚠️ NIS, Nama, dan Jenis Kelamin wajib diisi!'
@@ -228,10 +226,10 @@ const openGuruModal = () => {
 
 const submitGuru = () => {
     // Validasi
-    if (!formGuru.value.nama || !formGuru.value.jenis_kelamin) {
+    if (!formGuru.value.nama) {
         Toast.fire({
             icon: 'warning',
-            title: '⚠️ Nama dan Jenis Kelamin wajib diisi!'
+            title: '⚠️ Nama guru wajib diisi!'
         });
         return;
     }
@@ -611,7 +609,7 @@ const getJenisKelaminLabel = (jk) => {
                     </div>
 
                     <form @submit.prevent="submitSantri" class="space-y-4">
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">NIS <span class="text-red-500">*</span></label>
                                 <input v-model="formSantri.nis" type="text" placeholder="Nomor Induk" 
@@ -624,7 +622,7 @@ const getJenisKelaminLabel = (jk) => {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Kelamin <span class="text-red-500">*</span></label>
                                 <select v-model="formSantri.jenis_kelamin" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" required>
@@ -644,7 +642,7 @@ const getJenisKelaminLabel = (jk) => {
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Tempat Lahir</label>
                                 <input v-model="formSantri.tempat_lahir" type="text" placeholder="Tempat lahir" 
@@ -728,21 +726,6 @@ const getJenisKelaminLabel = (jk) => {
                                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" 
                             />
                         </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">
-                                Jenis Kelamin <span class="text-red-500">*</span>
-                            </label>
-                            <select 
-                                v-model="formGuru.jenis_kelamin" 
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" 
-                                required
-                            >
-                                <option value="">Pilih</option>
-                                <option value="1">Laki-laki</option>
-                                <option value="2">Perempuan</option>
-                            </select>
-                        </div>  
 
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">
