@@ -48,7 +48,6 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard.index');
         Route::get('finance', [DashboardController::class, 'finance'])->name('dashboard.finance');
-        Route::get('santri', [DashboardController::class, 'santri'])->name('dashboard.santri');
         Route::get('guru', [DashboardController::class, 'guru'])->name('dashboard.guru');
         Route::get('absensi', [DashboardController::class, 'absensi'])->name('dashboard.absensi');
         Route::get('mata-pelajaran', [DashboardController::class, 'mataPelajaran'])->name('dashboard.mata-pelajaran');
@@ -65,6 +64,13 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         Route::post('tahun-ajaran', [SantriController::class, 'storeTahunAjaran'])->name('tahun-ajaran.store');
     });
 
+    // --- MODUL SANTRI (SEMUA PERAN BISA AKSES DAFTAR & DETAIL) ---
+    Route::middleware('role:admin,operator,walikelas,guru')->group(function () {
+        Route::get('santri', [DashboardController::class, 'santri'])->name('dashboard.santri');
+        // Rute detail santri
+        Route::get('santri/{santri}', [DashboardController::class, 'showSantri'])->name('dashboard.santri.show');
+    });
+
     // --- MODUL KELAS (ADMIN, OPERATOR, WALIKELAS) ---
     Route::middleware('role:admin,operator,walikelas')->group(function () {
         Route::get('classes', [DashboardController::class, 'classes'])->name('dashboard.classes');
@@ -79,7 +85,15 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         });
     });
 
-    // --- MODUL SISWA (SEMUA PERAN BISA AKSES DAFTAR & INPUT NILAI) ---
+    // --- MODUL NILAI (SEMUA PERAN) ---
+    // Rute ini diperlukan agar DashboardLayout.vue tidak error saat memanggil route('dashboard.nilai')
+    Route::middleware('role:admin,operator,walikelas,guru')->group(function () {
+        Route::get('nilai', [SiswaController::class, 'index'])->name('dashboard.nilai'); // Sementara arahkan ke index siswa
+        Route::get('nilai/kirim', [SiswaController::class, 'index'])->name('dashboard.nilai.kirim'); // Sementara
+        Route::get('walikelas/nilai', [SiswaController::class, 'index'])->name('dashboard.walikelas.nilai'); // Sementara
+    });
+
+    // --- MODUL SISWA (LEGACY, SEMUA PERAN BISA AKSES DAFTAR & INPUT NILAI) ---
     Route::middleware('role:admin,operator,walikelas,guru')->group(function () {
         Route::get('siswa', [SiswaController::class, 'index'])->name('dashboard.siswa');
         Route::post('siswa', [SiswaController::class, 'store'])->name('dashboard.siswa.store');
@@ -90,7 +104,7 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         Route::delete('siswa/{id}/nilai/{gradeId}', [SiswaController::class, 'destroyGrade'])->whereNumber(['id', 'gradeId'])->name('dashboard.siswa.grades.destroy');
     });
 
-    // --- DETAIL SISWA (HANYA WALIKELAS & ADMIN/OPERATOR) ---
+    // --- DETAIL SISWA (LEGACY, HANYA WALIKELAS & ADMIN/OPERATOR) ---
     Route::middleware('role:admin,operator,walikelas')->group(function () {
         Route::get('siswa/{id}', [SiswaController::class, 'show'])->whereNumber('id')->name('dashboard.siswa.show');
         Route::put('siswa/{id}', [SiswaController::class, 'update'])->whereNumber('id')->name('dashboard.siswa.update');

@@ -124,6 +124,32 @@ class DashboardController extends Controller
     }
 
     /**
+     * Halaman Data Santri
+     */
+    public function santri(Request $request): Response
+    {
+        $santris = Santri::with('kelas')->latest()->get();
+        $kelas = Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get();
+
+        return Inertia::render('Dashboard/Santri/Index', [
+            'santris' => $santris,
+            'kelas' => $kelas,
+        ]);
+    }
+
+    /**
+     * Halaman Detail Santri (BARU)
+     */
+    public function showSantri($id): Response
+    {
+        $santri = Santri::with('kelas')->findOrFail($id);
+
+        return Inertia::render('Dashboard/Santri/Show', [
+            'santri' => $santri,
+        ]);
+    }
+
+    /**
      * Halaman Data Guru
      */
     public function guru(Request $request): Response
