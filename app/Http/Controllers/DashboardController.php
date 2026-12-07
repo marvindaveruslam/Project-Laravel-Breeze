@@ -124,14 +124,6 @@ class DashboardController extends Controller
     }
 
     /**
-     * Halaman Data Santri
-     */
-    public function santri(Request $request): Response
-    {
-        return Inertia::render('Dashboard/Santri/Index', SantriController::dataHalaman());
-    }
-
-    /**
      * Halaman Data Guru
      */
     public function guru(Request $request): Response

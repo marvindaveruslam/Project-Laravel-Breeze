@@ -9,7 +9,9 @@ use App\Http\Controllers\KelasSantriController;
 use App\Http\Controllers\KelasGuruController;
 use App\Http\Controllers\AbsensiController;
 use App\Http\Controllers\MataPelajaranController;
-use App\Http\Controllers\SiswaController; 
+use App\Http\Controllers\NilaiController;
+use App\Http\Controllers\RaporController;
+use App\Http\Controllers\WaliKelasController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -48,7 +50,6 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard.index');
         Route::get('finance', [DashboardController::class, 'finance'])->name('dashboard.finance');
-        Route::get('santri', [DashboardController::class, 'santri'])->name('dashboard.santri');
         Route::get('guru', [DashboardController::class, 'guru'])->name('dashboard.guru');
         Route::get('absensi', [DashboardController::class, 'absensi'])->name('dashboard.absensi');
         Route::get('mata-pelajaran', [DashboardController::class, 'mataPelajaran'])->name('dashboard.mata-pelajaran');
@@ -79,23 +80,29 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         });
     });
 
-    // --- MODUL SISWA (SEMUA PERAN BISA AKSES DAFTAR & INPUT NILAI) ---
+    // --- DATA SANTRI & INPUT NILAI (SEMUA PERAN) ---
+    // Admin/operator melihat halaman kelola santri; wali kelas/guru melihat santri di kelasnya.
     Route::middleware('role:admin,operator,walikelas,guru')->group(function () {
-        Route::get('siswa', [SiswaController::class, 'index'])->name('dashboard.siswa');
-        Route::post('siswa', [SiswaController::class, 'store'])->name('dashboard.siswa.store');
-        
-        // RUTE INPUT NILAI
-        Route::get('siswa/{id}/nilai', [SiswaController::class, 'nilai'])->whereNumber('id')->name('dashboard.siswa.nilai');
-        Route::put('siswa/{id}/nilai', [SiswaController::class, 'updateGrades'])->whereNumber('id')->name('dashboard.siswa.grades.update');
-        Route::delete('siswa/{id}/nilai/{gradeId}', [SiswaController::class, 'destroyGrade'])->whereNumber(['id', 'gradeId'])->name('dashboard.siswa.grades.destroy');
+        Route::get('santri', [SantriController::class, 'halaman'])->name('dashboard.santri');
+
+        // Input nilai per kelas, mata pelajaran, dan cawu
+        Route::get('nilai', [NilaiController::class, 'index'])->name('dashboard.nilai');
+        Route::put('nilai', [NilaiController::class, 'simpan'])->name('dashboard.nilai.simpan');
+
+        // Guru mengirim nilai ke wali kelas
+        Route::get('nilai/kirim', [NilaiController::class, 'kirimIndex'])->name('dashboard.nilai.kirim');
+        Route::post('nilai/kirim', [NilaiController::class, 'kirim'])->name('dashboard.nilai.kirim.store');
     });
 
-    // --- DETAIL SISWA (HANYA WALIKELAS & ADMIN/OPERATOR) ---
+    // --- DETAIL SANTRI, HALAMAN WALI KELAS, RAPOR (ADMIN, OPERATOR, WALI KELAS) ---
     Route::middleware('role:admin,operator,walikelas')->group(function () {
-        Route::get('siswa/{id}', [SiswaController::class, 'show'])->whereNumber('id')->name('dashboard.siswa.show');
-        Route::put('siswa/{id}', [SiswaController::class, 'update'])->whereNumber('id')->name('dashboard.siswa.update');
-        Route::post('siswa/{id}/kehadiran', [SiswaController::class, 'storeAttendance'])->whereNumber('id')->name('dashboard.siswa.attendance.store');
-        Route::delete('siswa/{id}/kehadiran/{attendanceId}', [SiswaController::class, 'destroyAttendance'])->whereNumber(['id', 'attendanceId'])->name('dashboard.siswa.attendance.destroy');
+        Route::get('santri/{santri}', [SantriController::class, 'show'])->whereNumber('santri')->name('dashboard.santri.show');
+        Route::put('santri/{santri}/biodata', [SantriController::class, 'updateBiodata'])->whereNumber('santri')->name('dashboard.santri.biodata');
+        Route::post('santri/{santri}/kehadiran', [SantriController::class, 'storeKehadiran'])->whereNumber('santri')->name('dashboard.santri.kehadiran.store');
+        Route::delete('santri/{santri}/kehadiran/{kehadiran}', [SantriController::class, 'destroyKehadiran'])->whereNumber(['santri', 'kehadiran'])->name('dashboard.santri.kehadiran.destroy');
+
+        Route::get('walikelas/nilai', [WaliKelasController::class, 'index'])->name('dashboard.walikelas.nilai');
+        Route::get('rapor/{santri}', [RaporController::class, 'banat'])->whereNumber('santri')->name('dashboard.rapor.banat');
     });
 });
 
@@ -104,7 +111,7 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
 // ==========================================
 Route::middleware(['auth', 'role:admin,operator'])->group(function () {
     Route::resource('kelas', KelasController::class)->parameters(['kelas' => 'kelas']);
-    Route::resource('santri', SantriController::class);
+    Route::resource('santri', SantriController::class)->except(['show']);
     Route::resource('guru', GuruController::class);
     Route::resource('absensi', AbsensiController::class);
     Route::resource('mata-pelajaran', MataPelajaranController::class);

@@ -23,10 +23,10 @@ class EnsureRole
             return $next($request);
         }
 
-        // Walikelas/guru yang nyasar ke halaman admin dikembalikan ke halaman siswa
+        // Walikelas/guru yang nyasar ke halaman admin dikembalikan ke halaman santri
         if ($user->isTeacher() && $request->isMethod('GET')) {
             return redirect()
-                ->route('dashboard.siswa')
+                ->route('dashboard.santri')
                 ->with('error', 'Anda tidak memiliki akses ke halaman tersebut.');
         }
 

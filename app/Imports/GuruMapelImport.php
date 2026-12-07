@@ -5,7 +5,6 @@ namespace App\Imports;
 use App\Models\Guru;
 use App\Models\Kelas;
 use App\Models\Mapel;
-use App\Models\Student;
 use App\Support\KelasNormalizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -163,8 +162,6 @@ class GuruMapelImport implements ToCollection
                 $kelas->update(['walikelas_id' => $guru->id]);
                 $guru->update(['role' => 'walikelas']);
                 $this->laporan['wali_kelas']++;
-
-                Student::where('kelas_id', $kelas->id)->update(['homeroom_teacher' => $guru->nama]);
             }
         }
 

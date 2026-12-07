@@ -105,30 +105,38 @@ class User extends Authenticatable
     }
 
     /**
-     * Mata pelajaran yang boleh dinilai user ini pada siswa tertentu.
-     * null  = semua mapel (admin/operator/walikelas kelas tsb)
-     * array = hanya mapel yang diajarkannya di kelas siswa tsb
+     * Mata pelajaran yang diajar user ini di sebuah kelas (tabel kelas_guru).
      */
-    public function gradableSubjects(Student $student): ?array
+    public function mapelDiKelas(int $kelasId): array
     {
-        if ($this->isAdminLike() || in_array((int) $student->kelas_id, $this->walikelasKelasIds(), true)) {
-            return null;
-        }
-
-        $guru = $this->guru;
-        if (! $guru || ! in_array((int) $student->kelas_id, $this->teachingKelasIds(), true)) {
+        $guruId = $this->guru()->value('id');
+        if (! $guruId) {
             return [];
         }
 
-        $pivot = \Illuminate\Support\Facades\DB::table('kelas_guru')
-            ->where('guru_id', $guru->id)
-            ->where('kelas_id', $student->kelas_id)
+        return \Illuminate\Support\Facades\DB::table('kelas_guru')
+            ->where('guru_id', $guruId)
+            ->where('kelas_id', $kelasId)
+            ->whereNotNull('mata_pelajaran')
             ->pluck('mata_pelajaran')
+            ->map(fn ($m) => trim($m))
             ->filter()
+            ->unique()
+            ->values()
             ->all();
+    }
 
-        $subjects = $pivot ?: array_filter([$guru->mata_pelajaran]);
+    /**
+     * Mapel yang boleh diinput user ini di sebuah kelas.
+     * Admin/operator dan wali kelas dari kelas tsb mengelola semua mapel di kelasnya
+     * (wali kelas tidak harus mengajar semua mapel); guru pengampu hanya mapel yang ia ajar.
+     */
+    public function bolehMenilai(int $kelasId, string $mapel): bool
+    {
+        if ($this->isAdminLike() || in_array($kelasId, $this->walikelasKelasIds(), true)) {
+            return true;
+        }
 
-        return array_values(array_unique(array_map('trim', $subjects)));
+        return in_array(mb_strtolower(trim($mapel)), array_map('mb_strtolower', $this->mapelDiKelas($kelasId)), true);
     }
 }

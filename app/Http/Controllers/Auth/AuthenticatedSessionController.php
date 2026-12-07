@@ -55,7 +55,7 @@ class AuthenticatedSessionController extends Controller
         // Redirect berdasarkan role user yang berhasil login
         return match (auth()->user()->role) {
             'admin', 'operator' => redirect()->route('dashboard.index'),
-            'walikelas', 'guru' => redirect()->route('dashboard.siswa'),
+            'walikelas', 'guru' => redirect()->route('dashboard.santri'),
             default => redirect('/'),
         };
     }

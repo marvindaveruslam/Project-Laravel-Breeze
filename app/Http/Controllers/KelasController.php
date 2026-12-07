@@ -166,11 +166,6 @@ class KelasController extends Controller
             'walikelas_id' => $validated['walikelas_id']
         ]);
 
-        // Samakan nama walikelas yang tampil di data siswa
-        \App\Models\Student::where('kelas_id', $kelas->id)->update([
-            'homeroom_teacher' => $kelas->fresh()->walikelas?->nama,
-        ]);
-
         // Sinkronkan role akun: walikelas baru -> 'walikelas', yang lama -> 'guru'
         // (akun admin/operator tidak pernah diubah)
         $this->syncWalikelasRole($validated['walikelas_id'] ?? null);
