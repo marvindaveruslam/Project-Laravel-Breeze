@@ -53,11 +53,24 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         // Redirect berdasarkan role user yang berhasil login
-        return match (auth()->user()->role) {
-            'admin', 'operator' => redirect()->route('dashboard.index'),
-            'walikelas', 'guru' => redirect()->route('dashboard.siswa'),
-            default => redirect('/'),
-        };
+        $user = auth()->user();
+        
+        if ($user->isAdminLike()) {
+            return redirect()->route('dashboard.index');
+        }
+        
+        if ($user->role === 'walikelas') {
+            // Walikelas diarahkan ke Data Kelas (kelas yang dia walikan)
+            return redirect()->route('dashboard.classes');
+        }
+        
+        if ($user->role === 'guru') {
+            // Guru Mapel diarahkan ke Data Siswa (untuk input nilai)
+            return redirect()->route('dashboard.siswa');
+        }
+
+        // Default fallback
+        return redirect('/');
     }
 
     /**

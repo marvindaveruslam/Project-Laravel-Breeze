@@ -28,7 +28,8 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            // PERBAIKAN: Ubah dari 'email' menjadi 'string' agar bisa pakai username/NIP
+            'email' => ['required', 'string'], 
             'password' => ['required', 'string'],
         ];
     }
@@ -42,7 +43,13 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        $credentials = $this->only('email', 'password');
+        // Deteksi apakah input berupa email atau username
+        $loginField = filter_var($this->input('email'), FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        
+        $credentials = [
+            $loginField => $this->input('email'),
+            'password' => $this->input('password'),
+        ];
 
         // Batasi login hanya untuk role yang sesuai dengan halaman login yang dipakai
         if ($roles) {
@@ -53,7 +60,10 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             // Kredensial benar tapi salah pintu login -> beri petunjuk yang jelas
-            $message = ($roles && Auth::validate($this->only('email', 'password')))
+            $message = ($roles && Auth::validate([
+                $loginField => $this->input('email'), 
+                'password' => $this->input('password')
+            ]))
                 ? 'Akun ini tidak dapat masuk lewat halaman ini. Gunakan halaman login yang sesuai dengan peran Anda.'
                 : trans('auth.failed');
 

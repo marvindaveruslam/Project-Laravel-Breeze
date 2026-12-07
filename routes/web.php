@@ -9,7 +9,7 @@ use App\Http\Controllers\KelasSantriController;
 use App\Http\Controllers\KelasGuruController;
 use App\Http\Controllers\AbsensiController;
 use App\Http\Controllers\MataPelajaranController;
-use App\Http\Controllers\SiswaController; 
+use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -27,8 +27,7 @@ Route::get('/', function () {
 // ==========================================
 // RUTE AUTENTIKASI (MULTI-PORTAL)
 // ==========================================
-Route::get('login/{portal?}', [AuthenticatedSessionController::class, 'create'])
-    ->name('login');
+Route::get('login/{portal?}', [AuthenticatedSessionController::class, 'create'])->name('login');
 Route::post('login/{portal?}', [AuthenticatedSessionController::class, 'store']);
 
 require __DIR__.'/auth.php';
@@ -69,8 +68,8 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::middleware('role:admin,operator,walikelas')->group(function () {
         Route::get('classes', [DashboardController::class, 'classes'])->name('dashboard.classes');
         Route::get('classes/{kelas}/detail', [KelasController::class, 'show'])->name('dashboard.detail');
-        
-        // Hanya Admin yang bisa tambah/edit/hapus jadwal & walikelas
+
+        // Hanya Admin & Operator yang bisa tambah/edit/hapus jadwal & walikelas
         Route::middleware('role:admin,operator')->group(function () {
             Route::post('classes/{kelas}/guru', [KelasController::class, 'storeGuru'])->name('classes.storeGuru');
             Route::delete('classes/{kelas}/guru/{guruId}', [KelasController::class, 'destroyGuru'])->name('classes.destroyGuru');
@@ -100,16 +99,70 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
 });
 
 // ==========================================
-// RUTE CRUD RESOURCE (Tanpa Prefix Dashboard) — HANYA ADMIN & OPERATOR
+// RUTE CRUD MANUAL (Tanpa Prefix Dashboard) — HANYA ADMIN & OPERATOR
 // ==========================================
 Route::middleware(['auth', 'role:admin,operator'])->group(function () {
-    Route::resource('kelas', KelasController::class)->parameters(['kelas' => 'kelas']);
-    Route::resource('santri', SantriController::class);
-    Route::resource('guru', GuruController::class);
-    Route::resource('absensi', AbsensiController::class);
-    Route::resource('mata-pelajaran', MataPelajaranController::class);
 
-    // Rute Nested Resource
-    Route::resource('kelas/{kelas}/santri', KelasSantriController::class);
-    Route::resource('kelas/{kelas}/guru', KelasGuruController::class);
+    // --- KELAS ---
+    Route::get('kelas', [KelasController::class, 'index'])->name('kelas.index');
+    Route::get('kelas/create', [KelasController::class, 'create'])->name('kelas.create');
+    Route::post('kelas', [KelasController::class, 'store'])->name('kelas.store');
+    Route::get('kelas/{kelas}', [KelasController::class, 'show'])->name('kelas.show');
+    Route::get('kelas/{kelas}/edit', [KelasController::class, 'edit'])->name('kelas.edit');
+    Route::put('kelas/{kelas}', [KelasController::class, 'update'])->name('kelas.update');
+    Route::delete('kelas/{kelas}', [KelasController::class, 'destroy'])->name('kelas.destroy');
+
+    // --- SANTRI ---
+    Route::get('santri', [SantriController::class, 'index'])->name('santri.index');
+    Route::get('santri/create', [SantriController::class, 'create'])->name('santri.create');
+    Route::post('santri', [SantriController::class, 'store'])->name('santri.store');
+    Route::get('santri/{santri}', [SantriController::class, 'show'])->name('santri.show');
+    Route::get('santri/{santri}/edit', [SantriController::class, 'edit'])->name('santri.edit');
+    Route::put('santri/{santri}', [SantriController::class, 'update'])->name('santri.update');
+    Route::delete('santri/{santri}', [SantriController::class, 'destroy'])->name('santri.destroy');
+
+    // --- GURU ---
+    Route::get('guru', [GuruController::class, 'index'])->name('guru.index');
+    Route::get('guru/create', [GuruController::class, 'create'])->name('guru.create');
+    Route::post('guru', [GuruController::class, 'store'])->name('guru.store');
+    Route::get('guru/{guru}', [GuruController::class, 'show'])->name('guru.show');
+    Route::get('guru/{guru}/edit', [GuruController::class, 'edit'])->name('guru.edit');
+    Route::put('guru/{guru}', [GuruController::class, 'update'])->name('guru.update');
+    Route::delete('guru/{guru}', [GuruController::class, 'destroy'])->name('guru.destroy');
+
+    // --- ABSENSI ---
+    Route::get('absensi', [AbsensiController::class, 'index'])->name('absensi.index');
+    Route::get('absensi/create', [AbsensiController::class, 'create'])->name('absensi.create');
+    Route::post('absensi', [AbsensiController::class, 'store'])->name('absensi.store');
+    Route::get('absensi/{absensi}', [AbsensiController::class, 'show'])->name('absensi.show');
+    Route::get('absensi/{absensi}/edit', [AbsensiController::class, 'edit'])->name('absensi.edit');
+    Route::put('absensi/{absensi}', [AbsensiController::class, 'update'])->name('absensi.update');
+    Route::delete('absensi/{absensi}', [AbsensiController::class, 'destroy'])->name('absensi.destroy');
+
+    // --- MATA PELAJARAN ---
+    Route::get('mata-pelajaran', [MataPelajaranController::class, 'index'])->name('mata-pelajaran.index');
+    Route::get('mata-pelajaran/create', [MataPelajaranController::class, 'create'])->name('mata-pelajaran.create');
+    Route::post('mata-pelajaran', [MataPelajaranController::class, 'store'])->name('mata-pelajaran.store');
+    Route::get('mata-pelajaran/{mataPelajaran}', [MataPelajaranController::class, 'show'])->name('mata-pelajaran.show');
+    Route::get('mata-pelajaran/{mataPelajaran}/edit', [MataPelajaranController::class, 'edit'])->name('mata-pelajaran.edit');
+    Route::put('mata-pelajaran/{mataPelajaran}', [MataPelajaranController::class, 'update'])->name('mata-pelajaran.update');
+    Route::delete('mata-pelajaran/{mataPelajaran}', [MataPelajaranController::class, 'destroy'])->name('mata-pelajaran.destroy');
+
+    // --- KELAS SANTRI (Nested) ---
+    Route::get('kelas/{kelas}/santri', [KelasSantriController::class, 'index'])->name('kelas.santri.index');
+    Route::get('kelas/{kelas}/santri/create', [KelasSantriController::class, 'create'])->name('kelas.santri.create');
+    Route::post('kelas/{kelas}/santri', [KelasSantriController::class, 'store'])->name('kelas.santri.store');
+    Route::get('kelas/{kelas}/santri/{santri}', [KelasSantriController::class, 'show'])->name('kelas.santri.show');
+    Route::get('kelas/{kelas}/santri/{santri}/edit', [KelasSantriController::class, 'edit'])->name('kelas.santri.edit');
+    Route::put('kelas/{kelas}/santri/{santri}', [KelasSantriController::class, 'update'])->name('kelas.santri.update');
+    Route::delete('kelas/{kelas}/santri/{santri}', [KelasSantriController::class, 'destroy'])->name('kelas.santri.destroy');
+
+    // --- KELAS GURU (Nested) ---
+    Route::get('kelas/{kelas}/guru', [KelasGuruController::class, 'index'])->name('kelas.guru.index');
+    Route::get('kelas/{kelas}/guru/create', [KelasGuruController::class, 'create'])->name('kelas.guru.create');
+    Route::post('kelas/{kelas}/guru', [KelasGuruController::class, 'store'])->name('kelas.guru.store');
+    Route::get('kelas/{kelas}/guru/{guru}', [KelasGuruController::class, 'show'])->name('kelas.guru.show');
+    Route::get('kelas/{kelas}/guru/{guru}/edit', [KelasGuruController::class, 'edit'])->name('kelas.guru.edit');
+    Route::put('kelas/{kelas}/guru/{guru}', [KelasGuruController::class, 'update'])->name('kelas.guru.update');
+    Route::delete('kelas/{kelas}/guru/{guru}', [KelasGuruController::class, 'destroy'])->name('kelas.guru.destroy');
 });

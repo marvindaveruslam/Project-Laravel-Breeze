@@ -16,6 +16,7 @@ class Santri extends Model
         'no_hp',
         'kelas_id',
         'tahun_ajaran_id',
+        'dormitory',
     ];
 
     public function kelas()
@@ -36,5 +37,14 @@ class Santri extends Model
     public function absensis()
     {
         return $this->hasMany(Absensi::class);
+    }
+
+    /**
+     * Relasi ke Data Keluarga (StudentFamily)
+     * Satu santri bisa memiliki banyak data keluarga (Ayah, Ibu, Wali, dll)
+     */
+    public function families()
+    {
+        return $this->hasMany(StudentFamily::class, 'santri_id');
     }
 }
