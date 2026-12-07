@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { router, Link } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
@@ -111,6 +111,10 @@ const formData = ref({
     tanggal_lahir: '',
     alamat: '',
     no_hp: '',
+    nama_wali: '',
+    no_hp_wali: '',
+    asrama: '',
+    status: 'Aktif',
     kelas_id: '',
     tahun_ajaran_id: '',
 });
@@ -225,6 +229,10 @@ const resetForm = () => {
         tanggal_lahir: '',
         alamat: '',
         no_hp: '',
+        nama_wali: '',
+        no_hp_wali: '',
+        asrama: '',
+        status: 'Aktif',
         kelas_id: '',
         tahun_ajaran_id: aktifId(),
     };
@@ -250,6 +258,10 @@ const editSantri = (id) => {
             tanggal_lahir: item.tanggal_lahir || '',
             alamat: item.alamat || '',
             no_hp: item.no_hp || '',
+            nama_wali: item.nama_wali || '',
+            no_hp_wali: item.no_hp_wali || '',
+            asrama: item.asrama || '',
+            status: item.status || 'Aktif',
             kelas_id: item.kelas_id || '',
             tahun_ajaran_id: item.tahun_ajaran_id || '',
         };
@@ -678,6 +690,13 @@ watch(() => props.flash, (newFlash) => {
                             <td class="px-6 py-4 text-sm text-gray-600">{{ item.no_hp || '-' }}</td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-1">
+                                    <Link
+                                        :href="route('dashboard.santri.show', item.id)"
+                                        class="px-2 py-1 text-xs font-medium text-gray-700 border border-gray-300 hover:bg-gray-50 rounded-lg transition"
+                                        title="Detail, nilai, dan kehadiran"
+                                    >
+                                        Detail
+                                    </Link>
                                     <button 
                                         @click="editSantri(item.id)"
                                         :disabled="isLoading"
@@ -914,6 +933,45 @@ watch(() => props.flash, (newFlash) => {
                                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                 placeholder="Nomor handphone"
                             >
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Orang Tua/Wali</label>
+                            <input
+                                v-model="formData.nama_wali"
+                                type="text"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">No HP Wali</label>
+                            <input
+                                v-model="formData.no_hp_wali"
+                                type="text"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Kamar / Asrama</label>
+                            <input
+                                v-model="formData.asrama"
+                                type="text"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                            <select
+                                v-model="formData.status"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                                <option value="Aktif">Aktif</option>
+                                <option value="Lulus">Lulus</option>
+                                <option value="Keluar">Keluar</option>
+                            </select>
                         </div>
                     </div>
                 </div>

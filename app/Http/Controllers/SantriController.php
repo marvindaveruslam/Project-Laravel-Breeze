@@ -4,10 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Exports\SantriTemplateExport;
 use App\Imports\SantriImport;
+use App\Models\KehadiranSantri;
 use App\Models\Kelas;
+use App\Models\Nilai;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -47,21 +51,13 @@ class SantriController extends Controller
         $validated = $request->validate($this->aturan());
 
         $validated['tahun_ajaran_id'] ??= TahunAjaran::aktif()?->id;
+        $validated['status'] = $validated['status'] ?? 'Aktif';
 
         Santri::create($validated);
 
         return redirect()
             ->route('dashboard.santri')
             ->with('success', 'Data santri berhasil ditambahkan.');
-    }
-
-    public function show(Santri $santri)
-    {
-        $santri->load(['kelas', 'tahunAjaran']);
-
-        return Inertia::render('Dashboard/Santri/Show', [
-            'santri' => $santri,
-        ]);
     }
 
     public function edit(Santri $santri)
@@ -76,6 +72,10 @@ class SantriController extends Controller
     public function update(Request $request, Santri $santri)
     {
         $validated = $request->validate($this->aturan($santri->id));
+
+        if (empty($validated['status'])) {
+            unset($validated['status']); // jangan menimpa status lama dengan kosong
+        }
 
         $santri->update($validated);
 
@@ -153,6 +153,202 @@ class SantriController extends Controller
         return back()->with('success', 'Tahun ajaran berhasil ditambahkan.');
     }
 
+    // ==================================================================
+    // HALAMAN DATA SANTRI UNTUK SEMUA PERAN
+    // (fitur yang dulu ada di "Data Siswa" dipindahkan ke sini)
+    // ==================================================================
+
+    /** Jumlah baris per halaman pada daftar santri versi guru/wali kelas. */
+    private const PER_PAGE = 10;
+
+    /**
+     * /dashboard/santri
+     * - Admin/operator : halaman kelola data santri (CRUD, import Excel, tahun ajaran).
+     * - Wali kelas/guru: daftar santri di kelas yang diwalikan / diajar (cari, halaman, statistik).
+     */
+    public function halaman(Request $request)
+    {
+        $user = $request->user();
+
+        if ($user->isAdminLike()) {
+            return Inertia::render('Dashboard/Santri/Index', self::dataHalaman());
+        }
+
+        Gate::authorize('viewAny', Santri::class);
+
+        $own   = $user->walikelasKelasIds();
+        $scope = array_values(array_unique(array_merge($own, $user->teachingKelasIds())));
+        $cari  = trim((string) $request->query('search', ''));
+
+        $dasar = Santri::query()->whereIn('kelas_id', $scope ?: [0]);
+
+        $santris = (clone $dasar)
+            ->with('kelas:id,nama_kelas')
+            ->when($cari !== '', function ($q) use ($cari) {
+                $q->where(function ($w) use ($cari) {
+                    $w->where('nama', 'like', "%{$cari}%")
+                      ->orWhere('nis', 'like', "%{$cari}%")
+                      ->orWhereHas('kelas', fn ($k) => $k->where('nama_kelas', 'like', "%{$cari}%"));
+                });
+            })
+            ->orderBy('nama')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString()
+            ->through(function (Santri $s) use ($own) {
+                $penuh = in_array((int) $s->kelas_id, $own, true);
+
+                return [
+                    'id'            => $s->id,
+                    'nis'           => $s->nis,
+                    'nama'          => $s->nama,
+                    'kelas'         => $s->kelas?->nama_kelas,
+                    'can_detail'    => $penuh,
+                    'jenis_kelamin' => $penuh ? (int) $s->jenis_kelamin : null,
+                    'status'        => $penuh ? $s->status : null,
+                ];
+            });
+
+        return Inertia::render('Dashboard/Santri/Daftar', [
+            'santris' => $santris,
+            'filters' => ['search' => $cari],
+            'stats'   => [
+                'total'     => (clone $dasar)->count(),
+                'laki_laki' => (clone $dasar)->where('jenis_kelamin', 1)->count(),
+                'perempuan' => (clone $dasar)->where('jenis_kelamin', 2)->count(),
+            ],
+            'access'  => ['mode' => $own ? 'walikelas' : 'guru'],
+        ]);
+    }
+
+    /**
+     * /dashboard/santri/{santri} — detail lengkap: biodata, nilai per cawu, kehadiran.
+     */
+    public function show(Request $request, Santri $santri)
+    {
+        Gate::authorize('viewDetail', $santri);
+
+        $santri->load(['kelas.walikelas:id,nama', 'tahunAjaran']);
+        $user = $request->user();
+
+        // Nilai (hanya yang sudah dikirim guru) untuk tahun ajaran terpilih
+        $tahunAjarans = TahunAjaran::orderByDesc('nama')->get(['id', 'nama', 'is_aktif']);
+        $tahunId = (int) $request->query('tahun_ajaran_id')
+            ?: ($tahunAjarans->firstWhere('is_aktif', true)?->id ?? $tahunAjarans->first()?->id);
+
+        $nilai = [];
+        foreach (Nilai::where('santri_id', $santri->id)
+            ->where('tahun_ajaran_id', $tahunId)
+            ->where('status', Nilai::TERKIRIM)
+            ->orderBy('mapel')->get() as $n) {
+            $nilai[$n->mapel][$n->cawu] = [
+                'harian' => $n->nilai_harian,
+                'ujian'  => $n->nilai_ujian,
+                'akhir'  => $n->nilai_akhir,
+            ];
+        }
+
+        // Kehadiran
+        $hitung = $santri->kehadirans()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $ringkasan = [];
+        foreach (KehadiranSantri::STATUSES as $st) {
+            $ringkasan[$st] = (int) ($hitung[$st] ?? 0);
+        }
+
+        return Inertia::render('Dashboard/Santri/Show', [
+            'santri' => [
+                'id'            => $santri->id,
+                'nis'           => $santri->nis,
+                'nama'          => $santri->nama,
+                'jenis_kelamin' => (int) $santri->jenis_kelamin,
+                'tempat_lahir'  => $santri->tempat_lahir,
+                'tanggal_lahir' => $santri->tanggal_lahir?->format('Y-m-d'),
+                'alamat'        => $santri->alamat,
+                'no_hp'         => $santri->no_hp,
+                'nama_wali'     => $santri->nama_wali,
+                'no_hp_wali'    => $santri->no_hp_wali,
+                'asrama'        => $santri->asrama,
+                'status'        => $santri->status,
+                'kelas_id'      => $santri->kelas_id,
+                'kelas'         => $santri->kelas?->nama_kelas,
+                'walikelas'     => $santri->kelas?->walikelas?->nama,
+                'tahun_ajaran'  => $santri->tahunAjaran?->nama,
+            ],
+            'nilai'             => (object) $nilai,
+            'tahunAjarans'      => $tahunAjarans,
+            'tahunAjaranId'     => $tahunId,
+            'ringkasanKehadiran' => $ringkasan,
+            'riwayatKehadiran'  => $santri->kehadirans()->orderByDesc('tanggal')->limit(15)
+                ->get(['id', 'tanggal', 'status', 'keterangan']),
+            'kelasOptions'      => $user->isAdminLike()
+                ? Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get(['id', 'nama_kelas', 'tingkat'])
+                : [],
+            'access'            => ['can_edit_admin_fields' => $user->isAdminLike()],
+        ]);
+    }
+
+    /** Ubah biodata dari halaman detail. NIS, kelas, dan status hanya boleh diubah admin/operator. */
+    public function updateBiodata(Request $request, Santri $santri)
+    {
+        Gate::authorize('viewDetail', $santri);
+
+        $admin = $request->user()->isAdminLike();
+
+        $aturan = [
+            'nama'          => 'required|string|max:255',
+            'jenis_kelamin' => 'required|in:1,2',
+            'tempat_lahir'  => 'nullable|string|max:255',
+            'tanggal_lahir' => 'nullable|date',
+            'alamat'        => 'nullable|string',
+            'no_hp'         => 'nullable|string|max:20',
+            'nama_wali'     => 'nullable|string|max:255',
+            'no_hp_wali'    => 'nullable|string|max:30',
+            'asrama'        => 'nullable|string|max:100',
+        ];
+
+        if ($admin) {
+            $aturan += [
+                'nis'      => ['required', 'string', 'max:50', Rule::unique('santris', 'nis')->ignore($santri->id)],
+                'kelas_id' => 'nullable|exists:kelas,id',
+                'status'   => ['required', Rule::in(Santri::STATUSES)],
+            ];
+        }
+
+        $santri->update($request->validate($aturan));
+
+        return back()->with('success', 'Biodata santri berhasil diperbarui.');
+    }
+
+    public function storeKehadiran(Request $request, Santri $santri)
+    {
+        Gate::authorize('viewDetail', $santri);
+
+        $data = $request->validate([
+            'tanggal'    => 'required|date',
+            'status'     => ['required', Rule::in(KehadiranSantri::STATUSES)],
+            'keterangan' => 'nullable|string|max:255',
+        ]);
+
+        KehadiranSantri::updateOrCreate(
+            ['santri_id' => $santri->id, 'tanggal' => $data['tanggal']],
+            ['status' => $data['status'], 'keterangan' => $data['keterangan'] ?? null]
+        );
+
+        return back()->with('success', 'Kehadiran berhasil disimpan.');
+    }
+
+    public function destroyKehadiran(Santri $santri, int $kehadiran)
+    {
+        Gate::authorize('viewDetail', $santri);
+
+        KehadiranSantri::where('id', $kehadiran)->where('santri_id', $santri->id)->delete();
+
+        return back()->with('success', 'Catatan kehadiran dihapus.');
+    }
+
     private function aturan(?int $ignoreId = null): array
     {
         return [
@@ -163,6 +359,10 @@ class SantriController extends Controller
             'tanggal_lahir'   => 'nullable|date',
             'alamat'          => 'nullable|string',
             'no_hp'           => 'nullable|string|max:20',
+            'nama_wali'       => 'nullable|string|max:255',
+            'no_hp_wali'      => 'nullable|string|max:30',
+            'asrama'          => 'nullable|string|max:100',
+            'status'          => ['nullable', Rule::in(Santri::STATUSES)],
             'kelas_id'        => 'required|exists:kelas,id',
             'tahun_ajaran_id' => 'nullable|exists:tahun_ajarans,id',
         ];

@@ -40,8 +40,14 @@ const headerTitle = computed(() => {
         return 'Data Santri';
     } else if (url === '/dashboard/guru' || url.startsWith('/dashboard/guru/')) {
         return 'Data Guru';
-    } else if (url === '/dashboard/siswa' || url.startsWith('/dashboard/siswa/')) { // <-- TAMBAHAN
-        return 'Data Siswa';
+    } else if (url.startsWith('/dashboard/nilai/kirim')) {
+        return 'Kirim Nilai ke Wali Kelas';
+    } else if (url.startsWith('/dashboard/nilai')) {
+        return 'Input Nilai';
+    } else if (url.startsWith('/dashboard/walikelas')) {
+        return 'Nilai Kelas (Wali Kelas)';
+    } else if (url.startsWith('/dashboard/rapor')) {
+        return 'Rapor Banat';
     } else {
         return 'Dashboard Utama';
     }
@@ -77,8 +83,10 @@ const getLogoName = () => {
 };
 
 // Ambil role/title user
-// Admin & operator melihat semua menu; walikelas/guru hanya modul siswa
+// Admin & operator melihat semua menu; walikelas/guru hanya modul santri & nilai
 const isAdminLike = computed(() => ['admin', 'operator'].includes(user.value.role));
+const isWalikelas = computed(() => user.value.role === 'walikelas');
+const isGuruPengajar = computed(() => ['walikelas', 'guru'].includes(user.value.role));
 
 const getRole = () => {
     const labels = { walikelas: 'Walikelas', guru: 'Guru Mapel', admin: 'Admin', operator: 'Operator' };
@@ -163,7 +171,7 @@ watch(() => page.url, closeSidebar);
                 <div class="mb-6">
                     <div class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">AKADEMIK & SANTRI</div>
                     <div class="space-y-1">
-                        <Link v-if="isAdminLike" :href="route('dashboard.santri')" 
+                        <Link :href="route('dashboard.santri')" 
                               class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
                               :class="isActive('/dashboard/santri') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
                             <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -180,18 +188,30 @@ watch(() => page.url, closeSidebar);
                             Data Guru
                         </Link>
                         
-                        <!-- ========================================== -->
-                        <!-- TAMBAHAN MENU DATA SISWA DI SINI -->
-                        <!-- ========================================== -->
-                        <Link :href="route('dashboard.siswa')" 
+                        <Link :href="route('dashboard.nilai')"
                               class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
-                              :class="isActive('/dashboard/siswa') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
+                              :class="isActive('/dashboard/nilai') && !currentUrl.startsWith('/dashboard/nilai/kirim') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
                             <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             </svg>
-                            Data Siswa
+                            Input Nilai
                         </Link>
-                        <!-- ========================================== -->
+                        <Link v-if="isGuruPengajar" :href="route('dashboard.nilai.kirim')"
+                              class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
+                              :class="isActive('/dashboard/nilai/kirim') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
+                            <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                            </svg>
+                            Kirim Nilai
+                        </Link>
+                        <Link v-if="isAdminLike || isWalikelas" :href="route('dashboard.walikelas.nilai')"
+                              class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
+                              :class="isActive('/dashboard/walikelas') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
+                            <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            Nilai Kelas (Wali Kelas)
+                        </Link>
 
                         <Link v-if="isAdminLike" :href="route('dashboard.classes')" 
                               class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"

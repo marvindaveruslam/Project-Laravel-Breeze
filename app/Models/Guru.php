@@ -130,10 +130,6 @@ class Guru extends Model
             if ($kelasId) {
                 $kelas = Kelas::findOrFail($kelasId);
                 $kelas->update(['walikelas_id' => $this->id]);
-
-                if (class_exists(\App\Models\Student::class)) {
-                    \App\Models\Student::where('kelas_id', $kelasId)->update(['homeroom_teacher' => $this->nama]);
-                }
             }
         });
     }

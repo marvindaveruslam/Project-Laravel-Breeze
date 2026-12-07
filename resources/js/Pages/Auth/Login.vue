@@ -34,7 +34,7 @@ const portals = {
     walikelas: {
         route: "login.walikelas",
         title: "Login Walikelas",
-        subtitle: "Akses detail siswa di kelas yang Anda walikan",
+        subtitle: "Kelola nilai & rapor santri di kelas yang Anda walikan",
         badge: "bg-emerald-600 text-white",
         btn: "bg-emerald-600 hover:bg-emerald-700",
     },

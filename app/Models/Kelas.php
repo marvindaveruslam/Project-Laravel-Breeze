@@ -67,6 +67,29 @@ class Kelas extends Model
         return $this->hasMany(Absensi::class);
     }
 
+    /**
+     * Daftar mata pelajaran yang diajarkan di kelas ini (dari jadwal kelas_guru), tanpa duplikat.
+     *
+     * @return list<string>
+     */
+    public function daftarMapel(): array
+    {
+        $hasil = [];
+        foreach (\Illuminate\Support\Facades\DB::table('kelas_guru')
+            ->where('kelas_id', $this->id)
+            ->whereNotNull('mata_pelajaran')
+            ->pluck('mata_pelajaran') as $m) {
+            $m = trim((string) $m);
+            if ($m !== '') {
+                $hasil[mb_strtolower($m)] ??= $m;
+            }
+        }
+        $hasil = array_values($hasil);
+        sort($hasil, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $hasil;
+    }
+
     public function scopeTahfidz($query)
     {
         return $query->where('is_tahfidz', true);
