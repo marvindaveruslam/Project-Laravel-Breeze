@@ -1,0 +1,13 @@
+1. Salin 3 file di folder ini ke proyek (path sama), timpa yang lama:
+   - app/Http/Controllers/GuruController.php
+   - app/Models/Guru.php
+   - resources/js/Pages/Dashboard/Guru/Index.vue
+2. routes/web.php TIDAK ditimpa (supaya perubahanmu di sana aman). Cukup tambah SATU baris
+   tepat di bawah  Route::resource('guru', GuruController::class);  (di grup role:admin,operator):
+
+   Route::post('guru/{guru}/kirim-akun', [GuruController::class, 'kirimAkun'])->name('guru.kirim-akun');
+
+3. php artisan optimize:clear   lalu jalankan ulang npm run dev
+4. Prasyarat: kolom users.role sudah VARCHAR (bukan JSON), kalau tidak insert akun guru akan error.
+
+email-guru.patch = isi semua perubahan (termasuk routes/web.php) untuk dicek / di-apply manual.

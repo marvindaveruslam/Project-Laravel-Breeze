@@ -1,0 +1,329 @@
+--- a/app/Http/Controllers/GuruController.php
++++ b/app/Http/Controllers/GuruController.php
+@@ -6,8 +6,12 @@
+ use App\Models\Guru;
+ use App\Models\Kelas;
+ use App\Models\Mapel;
++use App\Models\User;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Password;
++use Illuminate\Support\Str;
++use Illuminate\Validation\Rule;
+ use Inertia\Inertia;
+ use Maatwebsite\Excel\Facades\Excel;
+ 
+@@ -46,6 +50,7 @@
+                 'kelas:id,nama_kelas,is_tahfidz',
+                 'waliKelas:id,nama_kelas,walikelas_id',
+                 'mapels:id,nama',
++                'user:id,email',
+             ])
+             ->orderBy('nama')
+             ->get()
+@@ -68,6 +73,7 @@
+                     'nip'            => $g->nip,
+                     'role'           => $g->role,
+                     'no_hp'          => $g->no_hp,
++                    'email'          => $g->user?->email,
+                     'alamat'         => $g->alamat,
+                     // ringkasan teks (tampilan lama) berasal dari relasi mapels
+                     'mata_pelajaran' => $mapelNama->isNotEmpty() ? $mapelNama->implode(', ') : null,
+@@ -102,16 +108,17 @@
+     {
+         $validated = $request->validate($this->aturan());
+ 
+-        DB::transaction(function () use ($validated) {
++        $akunBaru = null;
++
++        DB::transaction(function () use ($validated, &$akunBaru) {
+             $guru = Guru::create(collect($validated)->only(['nama', 'nip', 'no_hp', 'alamat'])->all() + ['role' => 'guru_mapel']);
+ 
+             $guru->setMapel($validated['mapel_ids'] ?? []);
+             $this->aturWali($guru, $validated['wali_kelas_id'] ?? null);
++            $akunBaru = $this->simpanAkun($guru, $validated['email'] ?? null);
+         });
+ 
+-        return redirect()
+-            ->route('dashboard.guru')
+-            ->with('success', 'Data guru berhasil ditambahkan.');
++        return $this->balasan('Data guru berhasil ditambahkan.', $akunBaru);
+     }
+ 
+     public function show(Guru $guru)
+@@ -129,18 +136,18 @@
+      */
+     public function update(Request $request, Guru $guru)
+     {
+-        $validated = $request->validate($this->aturan($guru->id));
++        $validated = $request->validate($this->aturan($guru->id, $guru->user_id));
++        $akunBaru = null;
+ 
+-        DB::transaction(function () use ($validated, $guru) {
++        DB::transaction(function () use ($validated, $guru, &$akunBaru) {
+             $guru->update(collect($validated)->only(['nama', 'nip', 'no_hp', 'alamat'])->all());
+ 
+             $guru->setMapel($validated['mapel_ids'] ?? []);
+             $this->aturWali($guru, $validated['wali_kelas_id'] ?? null);
++            $akunBaru = $this->simpanAkun($guru, $validated['email'] ?? null);
+         });
+ 
+-        return redirect()
+-            ->route('dashboard.guru')
+-            ->with('success', 'Data guru berhasil diperbarui.');
++        return $this->balasan('Data guru berhasil diperbarui.', $akunBaru);
+     }
+ 
+     /**
+@@ -148,7 +155,15 @@
+      */
+     public function destroy(Guru $guru)
+     {
+-        $guru->delete();
++        DB::transaction(function () use ($guru) {
++            $user = $guru->user;
++            $guru->delete();
++
++            // Akun login guru ikut dihapus agar tidak tersisa akun yatim (admin/operator tidak disentuh)
++            if ($user && $user->isTeacher()) {
++                $user->delete();
++            }
++        });
+ 
+         return redirect()
+             ->route('dashboard.guru')
+@@ -183,6 +198,96 @@
+     }
+ 
+     /**
++     * Kirim ulang tautan atur password ke email akun guru (tautan berlaku 60 menit).
++     */
++    public function kirimAkun(Guru $guru)
++    {
++        $user = $guru->user;
++
++        if (! $user) {
++            return back()->withErrors(['email' => 'Guru ini belum punya email/akun. Isi email lewat tombol Edit terlebih dahulu.']);
++        }
++
++        $gagal = $this->kirimTautan($user);
++
++        return $gagal
++            ? back()->with('warning', [$gagal])
++            : back()->with('success', "Tautan atur password dikirim ke {$user->email}.");
++    }
++
++    /**
++     * Buat / perbarui akun login guru dari email di form.
++     * Mengembalikan User bila tautan atur password perlu dikirim (akun baru / email berubah).
++     */
++    private function simpanAkun(Guru $guru, ?string $email): ?User
++    {
++        $email = $email ? mb_strtolower(trim($email)) : null;
++        if (! $email) {
++            return null; // email dikosongkan: akun yang sudah ada dibiarkan
++        }
++
++        $user = $guru->user_id ? User::find($guru->user_id) : null;
++
++        if ($user) {
++            if (! $user->isTeacher()) {
++                return null; // jangan ubah akun admin/operator dari form guru
++            }
++
++            $user->name = $guru->nama;
++            $emailBerubah = $user->email !== $email;
++            if ($emailBerubah) {
++                $user->email = $email;
++                $user->email_verified_at = null;
++            }
++            $user->save();
++
++            return $emailBerubah ? $user : null;
++        }
++
++        $user = User::create([
++            'name'     => $guru->nama,
++            'email'    => $email,
++            'role'     => Kelas::where('walikelas_id', $guru->id)->exists() ? User::ROLE_WALIKELAS : User::ROLE_GURU,
++            'password' => Str::random(40), // acak; guru membuat password sendiri lewat tautan di email
++        ]);
++        $guru->update(['user_id' => $user->id]);
++
++        return $user;
++    }
++
++    /**
++     * Kirim tautan atur password. Mengembalikan pesan peringatan bila gagal, null bila berhasil.
++     * Kegagalan email tidak boleh membatalkan penyimpanan data guru.
++     */
++    private function kirimTautan(User $user): ?string
++    {
++        try {
++            $status = Password::sendResetLink(['email' => $user->email]);
++        } catch (\Throwable $e) {
++            report($e);
++
++            return "Akun {$user->email} sudah dibuat, tetapi email gagal terkirim. Periksa pengaturan MAIL di .env, lalu klik \"Kirim ulang tautan\" di Edit guru.";
++        }
++
++        return $status === Password::RESET_LINK_SENT
++            ? null
++            : "Tautan atur password untuk {$user->email} belum terkirim (" . __($status) . ').';
++    }
++
++    private function balasan(string $pesan, ?User $akun)
++    {
++        $peringatan = $akun ? $this->kirimTautan($akun) : null;
++
++        if ($akun && ! $peringatan) {
++            $pesan .= " Tautan atur password dikirim ke {$akun->email}.";
++        }
++
++        $respon = redirect()->route('dashboard.guru')->with('success', $pesan);
++
++        return $peringatan ? $respon->with('warning', [$peringatan]) : $respon;
++    }
++
++    /**
+      * Wali kelas diubah lewat dropdown. Hanya mengubah kelas.walikelas_id;
+      * penugasan mengajar (kelas_guru) tidak ikut berubah.
+      */
+@@ -196,9 +301,10 @@
+      * - Mapel dipilih dari master (`mapels`), tidak bisa diketik bebas, maksimal 3 per guru.
+      * - Wali kelas dipilih dari daftar kelas.
+      */
+-    private function aturan(?int $ignoreId = null): array
++    private function aturan(?int $ignoreId = null, ?int $userId = null): array
+     {
+         return [
++            'email'           => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+             'nama'            => 'required|string|max:255',
+             'nip'             => 'nullable|string|max:30|unique:gurus,nip' . ($ignoreId ? ',' . $ignoreId : ''),
+             'no_hp'           => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]*$/'],
+--- a/app/Models/Guru.php
++++ b/app/Models/Guru.php
+@@ -141,6 +141,9 @@
+      */
+     public function tetapkanWaliKelas(?int $kelasId): void
+     {
++        // Wali lama dari kelas tujuan (akan digantikan) perlu disinkronkan rolenya juga
++        $waliLama = $kelasId ? Kelas::whereKey($kelasId)->value('walikelas_id') : null;
++
+         DB::transaction(function () use ($kelasId) {
+             // Satu guru memegang satu kelas sebagai wali
+             Kelas::where('walikelas_id', $this->id)
+@@ -152,6 +155,34 @@
+                 $kelas->update(['walikelas_id' => $this->id]);
+             }
+         });
++
++        $this->sinkronkanRoleUser();
++
++        if ($waliLama && (int) $waliLama !== (int) $this->id) {
++            self::find($waliLama)?->sinkronkanRoleUser();
++        }
++    }
++
++    /**
++     * Samakan users.role dengan data penugasan: wali kelas -> 'walikelas', selain itu 'guru'.
++     * Akun admin/operator tidak disentuh.
++     */
++    public function sinkronkanRoleUser(): void
++    {
++        if (! $this->user_id) {
++            return;
++        }
++
++        $user = User::find($this->user_id);
++        if (! $user || ! $user->isTeacher()) {
++            return;
++        }
++
++        $role = Kelas::where('walikelas_id', $this->id)->exists() ? User::ROLE_WALIKELAS : User::ROLE_GURU;
++
++        if ($user->role !== $role) {
++            $user->update(['role' => $role]);
++        }
+     }
+ 
+     // ---------------------------------------------------------
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -113,6 +113,7 @@
+     Route::resource('kelas', KelasController::class)->parameters(['kelas' => 'kelas']);
+     Route::resource('santri', SantriController::class)->except(['show']);
+     Route::resource('guru', GuruController::class);
++    Route::post('guru/{guru}/kirim-akun', [GuruController::class, 'kirimAkun'])->name('guru.kirim-akun');
+     Route::resource('absensi', AbsensiController::class);
+     Route::resource('mata-pelajaran', MataPelajaranController::class);
+ 
+--- a/resources/js/Pages/Dashboard/Guru/Index.vue
++++ b/resources/js/Pages/Dashboard/Guru/Index.vue
+@@ -52,7 +52,7 @@
+ const fileExcel = ref(null);
+ const importError = ref('');
+ 
+-const emptyForm = () => ({ nama: '', nip: '', mapel_ids: [], wali_kelas_id: '', no_hp: '', alamat: '' });
++const emptyForm = () => ({ nama: '', nip: '', email: '', mapel_ids: [], wali_kelas_id: '', no_hp: '', alamat: '' });
+ const formData = ref(emptyForm());
+ 
+ // ============================================
+@@ -152,6 +152,7 @@
+     formData.value = {
+         nama: item.nama || '',
+         nip: item.nip || '',
++        email: item.email || '',
+         mapel_ids: [...(item.mapel_ids || [])],
+         wali_kelas_id: item.wali_kelas_id || '',
+         no_hp: item.no_hp || '',
+@@ -160,6 +161,21 @@
+     showModal.value = true;
+ };
+ 
++// Guru yang sedang diedit sudah punya akun (email)?
++const currentHasAkun = computed(() => !!gurus.value.find(g => g.id === currentId.value)?.email);
++
++const kirimUlangAkun = () => {
++    if (!currentId.value) return;
++    isLoading.value = true;
++    router.post(route('guru.kirim-akun', currentId.value), {}, {
++        preserveScroll: true,
++        onError: (errors) => {
++            Toast.fire({ icon: 'error', title: errorText(errors, 'Gagal mengirim tautan!') });
++        },
++        onFinish: () => { isLoading.value = false; },
++    });
++};
++
+ const closeModal = () => {
+     showModal.value = false;
+     formData.value = emptyForm();
+@@ -349,6 +365,8 @@
+                                     <div>
+                                         <div class="font-medium text-gray-800">{{ item.nama }}</div>
+                                         <div v-if="item.nip" class="text-xs text-gray-400">NIP {{ item.nip }}</div>
++                                        <div v-if="item.email" class="text-xs text-gray-500">{{ item.email }}</div>
++                                        <div v-else class="text-xs text-amber-600">Belum ada email / akun login</div>
+                                         <span v-if="item.wali_kelas" class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800">
+                                             Wali kelas {{ item.wali_kelas }}
+                                         </span>
+@@ -473,6 +491,18 @@
+                         </div>
+                     </div>
+                     <div>
++                        <label class="block text-sm font-medium text-gray-700 mb-1">Email (untuk login &amp; atur password)</label>
++                        <input v-model="formData.email" type="email" autocomplete="off" placeholder="nama@email.com"
++                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
++                        <p class="text-xs text-gray-400 mt-1">
++                            Isi agar guru punya akun. Tautan untuk membuat password dikirim ke email ini. Kosongkan bila belum ada akun.
++                        </p>
++                        <button v-if="isEdit && currentHasAkun" type="button" @click="kirimUlangAkun" :disabled="isLoading"
++                                class="mt-1 text-xs text-blue-600 hover:underline disabled:opacity-50">
++                            Kirim ulang tautan atur password
++                        </button>
++                    </div>
++                    <div>
+                         <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran</label>
+                         <MapelAutocomplete v-model="formData.mapel_ids" :daftar="daftarMapel" :maks="maksMapel" />
+                         <p class="text-xs text-gray-400 mt-1">Pilih dari saran. Nama mata pelajaran bersifat paten. Jadwal per kelas diatur di menu Data Kelas.</p>

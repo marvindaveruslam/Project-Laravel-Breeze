@@ -52,7 +52,7 @@ const isLoading = ref(false);
 const fileExcel = ref(null);
 const importError = ref('');
 
-const emptyForm = () => ({ nama: '', nip: '', mapel_ids: [], wali_kelas_id: '', no_hp: '', alamat: '' });
+const emptyForm = () => ({ nama: '', nip: '', email: '', mapel_ids: [], wali_kelas_id: '', no_hp: '', alamat: '' });
 const formData = ref(emptyForm());
 
 // ============================================
@@ -152,12 +152,28 @@ const editGuru = (id) => {
     formData.value = {
         nama: item.nama || '',
         nip: item.nip || '',
+        email: item.email || '',
         mapel_ids: [...(item.mapel_ids || [])],
         wali_kelas_id: item.wali_kelas_id || '',
         no_hp: item.no_hp || '',
         alamat: item.alamat || '',
     };
     showModal.value = true;
+};
+
+// Guru yang sedang diedit sudah punya akun (email)?
+const currentHasAkun = computed(() => !!gurus.value.find(g => g.id === currentId.value)?.email);
+
+const kirimUlangAkun = () => {
+    if (!currentId.value) return;
+    isLoading.value = true;
+    router.post(route('guru.kirim-akun', currentId.value), {}, {
+        preserveScroll: true,
+        onError: (errors) => {
+            Toast.fire({ icon: 'error', title: errorText(errors, 'Gagal mengirim tautan!') });
+        },
+        onFinish: () => { isLoading.value = false; },
+    });
 };
 
 const closeModal = () => {
@@ -349,6 +365,8 @@ watch(() => props.flash, (f) => {
                                     <div>
                                         <div class="font-medium text-gray-800">{{ item.nama }}</div>
                                         <div v-if="item.nip" class="text-xs text-gray-400">NIP {{ item.nip }}</div>
+                                        <div v-if="item.email" class="text-xs text-gray-500">{{ item.email }}</div>
+                                        <div v-else class="text-xs text-amber-600">Belum ada email / akun login</div>
                                         <span v-if="item.wali_kelas" class="inline-block mt-1 px-2 py-0.5 rounded-full text-xs bg-blue-100 text-blue-800">
                                             Wali kelas {{ item.wali_kelas }}
                                         </span>
@@ -471,6 +489,18 @@ watch(() => props.flash, (f) => {
                             <input v-model="formData.no_hp" type="tel" inputmode="tel" placeholder="08xxxxxxxxxx"
                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
                         </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email (untuk login &amp; atur password)</label>
+                        <input v-model="formData.email" type="email" autocomplete="off" placeholder="nama@email.com"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <p class="text-xs text-gray-400 mt-1">
+                            Isi agar guru punya akun. Tautan untuk membuat password dikirim ke email ini. Kosongkan bila belum ada akun.
+                        </p>
+                        <button v-if="isEdit && currentHasAkun" type="button" @click="kirimUlangAkun" :disabled="isLoading"
+                                class="mt-1 text-xs text-blue-600 hover:underline disabled:opacity-50">
+                            Kirim ulang tautan atur password
+                        </button>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran</label>

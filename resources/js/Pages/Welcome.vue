@@ -18,7 +18,7 @@ defineProps({
 
 <template>
     <Head title="Pondok Pesantren" />
-    
+
     <div class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-emerald-50/30">
         <!-- Ornamen Atas -->
         <div class="fixed top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-600 via-green-500 to-emerald-600 z-50"></div>
@@ -29,7 +29,7 @@ defineProps({
             <!-- ========================================== -->
             <div class="absolute inset-0 z-0 overflow-hidden">
                 <!-- Background Image dengan opacity -->
-                <div 
+                <div
                     class="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-20"
                     style="background-image: url('https://images.unsplash.com/photo-1580582932707-520aed937b7b?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=2070&q=80')"
                 ></div>
@@ -83,7 +83,7 @@ defineProps({
 
                     <!-- Title -->
                     <h1 class="mb-4 text-5xl font-light leading-tight text-gray-800 md:text-6xl drop-shadow-sm">
-                        Pondok 
+                        Pondok
                         <span class="font-bold text-emerald-600">Pesantren</span>
                     </h1>
 

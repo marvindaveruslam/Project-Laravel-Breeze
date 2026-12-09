@@ -1,0 +1,128 @@
+--- a/app/Models/User.php
++++ b/app/Models/User.php
+@@ -68,6 +68,61 @@
+         return in_array($this->role, [self::ROLE_WALIKELAS, self::ROLE_GURU], true);
+     }
+ 
++    /**
++     * Cek peran, termasuk peran ganda yang dibaca dari DATA (bukan hanya kolom users.role):
++     * - role 'guru' yang tercatat sebagai wali kelas (kelas.walikelas_id) dianggap juga 'walikelas'
++     * - role 'walikelas' yang juga mengajar mapel (kelas_guru) dianggap juga 'guru'
++     */
++    public function hasRole(string ...$roles): bool
++    {
++        if (in_array($this->role, $roles, true)) {
++            return true;
++        }
++
++        if ($this->role === self::ROLE_GURU && in_array(self::ROLE_WALIKELAS, $roles, true)) {
++            return $this->walikelasKelasIds() !== [];
++        }
++
++        if ($this->role === self::ROLE_WALIKELAS && in_array(self::ROLE_GURU, $roles, true)) {
++            return $this->teachingKelasIds() !== [];
++        }
++
++        return false;
++    }
++
++    /** Wali kelas menurut role ATAU menurut data penunjukan wali kelas */
++    public function isWalikelas(): bool
++    {
++        return $this->hasRole(self::ROLE_WALIKELAS);
++    }
++
++    /**
++     * Batasi pencarian akun saat login per portal.
++     * Akun peran ganda boleh masuk lewat kedua portal (walikelas & guru).
++     */
++    public function scopeForPortal($query, array $roles)
++    {
++        return $query->where(function ($w) use ($roles) {
++            $w->whereIn('role', $roles);
++
++            if (in_array(self::ROLE_WALIKELAS, $roles, true)) {
++                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_GURU)->whereExists(
++                    fn ($s) => $s->selectRaw('1')->from('gurus')
++                        ->join('kelas', 'kelas.walikelas_id', '=', 'gurus.id')
++                        ->whereColumn('gurus.user_id', 'users.id')
++                ));
++            }
++
++            if (in_array(self::ROLE_GURU, $roles, true)) {
++                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_WALIKELAS)->whereExists(
++                    fn ($s) => $s->selectRaw('1')->from('gurus')
++                        ->join('kelas_guru', 'kelas_guru.guru_id', '=', 'gurus.id')
++                        ->whereColumn('gurus.user_id', 'users.id')
++                ));
++            }
++        });
++    }
++
+     public function guru()
+     {
+         return $this->hasOne(Guru::class);
+--- a/app/Http/Middleware/EnsureRole.php
++++ b/app/Http/Middleware/EnsureRole.php
+@@ -19,7 +19,7 @@
+             return redirect()->route('login');
+         }
+ 
+-        if (in_array($user->role, $roles, true)) {
++        if ($user->hasRole(...$roles)) {
+             return $next($request);
+         }
+ 
+--- a/app/Http/Middleware/WalikelasMiddleware.php
++++ b/app/Http/Middleware/WalikelasMiddleware.php
+@@ -12,10 +12,10 @@
+     {
+         // Asumsi: user yang login adalah Guru (ada di model Guru)
+         // Cek role guru
+-        if (auth()->check() && auth()->user()->role === 'walikelas') {
++        if (auth()->check() && auth()->user()->isWalikelas()) {
+             return $next($request);
+         }
+ 
+-        return redirect()->route('dashboard')->with('error', 'Akses ditolak! Hanya Walikelas yang bisa mengakses halaman ini.');
++        return redirect()->route('dashboard.santri')->with('error', 'Akses ditolak! Hanya Walikelas yang bisa mengakses halaman ini.');
+     }
+ }
+\ No newline at end of file
+--- a/app/Http/Requests/Auth/LoginRequest.php
++++ b/app/Http/Requests/Auth/LoginRequest.php
+@@ -46,7 +46,7 @@
+ 
+         // Batasi login hanya untuk role yang sesuai dengan halaman login yang dipakai
+         if ($roles) {
+-            $credentials['role_scope'] = fn ($query) => $query->whereIn('role', $roles);
++            $credentials['role_scope'] = fn ($query) => $query->forPortal($roles);
+         }
+ 
+         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
+--- a/app/Http/Middleware/HandleInertiaRequests.php
++++ b/app/Http/Middleware/HandleInertiaRequests.php
+@@ -32,7 +32,11 @@
+         return [
+             ...parent::share($request),
+             'auth' => [
+-                'user' => $request->user(),
++                'user' => $request->user()
++                    ? array_merge($request->user()->toArray(), [
++                        'is_walikelas' => $request->user()->isWalikelas(),
++                    ])
++                    : null,
+             ],
+             'flash' => fn () => [
+                 'success' => $request->session()->get('success'),
+--- a/resources/js/Layouts/DashboardLayout.vue
++++ b/resources/js/Layouts/DashboardLayout.vue
+@@ -85,7 +85,7 @@
+ // Ambil role/title user
+ // Admin & operator melihat semua menu; walikelas/guru hanya modul santri & nilai
+ const isAdminLike = computed(() => ['admin', 'operator'].includes(user.value.role));
+-const isWalikelas = computed(() => user.value.role === 'walikelas');
++const isWalikelas = computed(() => user.value.role === 'walikelas' || user.value.is_walikelas === true);
+ const isGuruPengajar = computed(() => ['walikelas', 'guru'].includes(user.value.role));
+ 
+ const getRole = () => {

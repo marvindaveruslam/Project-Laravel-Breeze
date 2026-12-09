@@ -4,12 +4,25 @@ namespace App\Imports;
 
 use App\Models\Guru;
 use App\Models\Kelas;
-use App\Models\MataPelajaran;
+use App\Models\Mapel;
 use App\Support\KelasNormalizer;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
 
+/**
+ * Import Excel daftar guru / wali kelas / pelajaran.
+ *
+ * Format yang dibaca (sesuai file DAFTAR_MAPEL_ASATIDZAH.xlsx dan
+ * Ustad Wali Kelas Dan Pelajaran.xlsx):
+ *
+ *   NO | NAMA | WALI KELAS | PELAJARAN            | (opsional) NO HP
+ *   1  | Ustadzah A | ALIYAH 2B | FIQH ( ALIYAH 1B )
+ *      |            |           | HADIST ( ALIYAH 3B )   <- baris lanjutan, nama dikosongkan
+ *
+ * Satu guru bisa punya banyak baris pelajaran. Import ini aman dijalankan ulang
+ * (tidak membuat data ganda).
+ */
 class GuruMapelImport implements ToCollection
 {
     public array $laporan = [
@@ -23,6 +36,9 @@ class GuruMapelImport implements ToCollection
 
     /** @var array<int, Kelas> */
     private array $cacheKelas = [];
+
+    /** @var array<int, array<int, bool>> guru_id => [mapel_id => true] */
+    private array $mapelGuru = [];
 
     public function collection(Collection $rows)
     {
@@ -56,22 +72,33 @@ class GuruMapelImport implements ToCollection
                     $this->prosesPelajaran($guru, $pelajaran);
                 }
             }
-            
-            // CATATAN: Bagian sync ke tabel `guru_mapel` sudah dihapus
-            // Karena kita sudah menggunakan tabel `kelas_guru` untuk jadwal.
-            // Jika Anda tetap ingin mengupdate ringkasan teks mapel di tabel guru:
-            // (Opsional, tidak akan error jika kolomnya tidak ada)
-            // foreach ($this->mapelGuru as $guruId => $mapelIds) {
-            //     $guru = Guru::find($guruId);
-            //     if ($guru && method_exists($guru, 'perbaruiRingkasanMapel')) {
-            //         $guru->perbaruiRingkasanMapel();
-            //     }
-            // }
+
+            // Hubungkan guru dengan mapel (master `mapels`); kolom ringkasan ikut diperbarui.
+            // Batas 3 mapel per guru dijaga di form; data Excel tetap dimasukkan apa adanya,
+            // tetapi guru yang melebihi batas dilaporkan supaya dicek.
+            foreach ($this->mapelGuru as $guruId => $mapelIds) {
+                $guru = Guru::find($guruId);
+                if (! $guru) {
+                    continue;
+                }
+
+                $guru->mapels()->syncWithoutDetaching(array_keys($mapelIds));
+                $guru->perbaruiRingkasanMapel();
+
+                $jumlah = $guru->mapels()->count();
+                if ($jumlah > Guru::MAKS_MAPEL) {
+                    $this->laporan['peringatan'][] = "{$guru->nama} tercatat mengampu {$jumlah} mata pelajaran "
+                        . '(batas ' . Guru::MAKS_MAPEL . '). Mohon dicek; saat guru ini diedit, pilih maksimal ' . Guru::MAKS_MAPEL . '.';
+                }
+            }
         });
 
         $this->laporan['peringatan'] = array_values(array_unique($this->laporan['peringatan']));
     }
 
+    /**
+     * Cari baris judul kolom (NAMA / WALI KELAS / PELAJARAN / NO HP).
+     */
     private function cariHeader(Collection $rows): array
     {
         foreach ($rows->values() as $i => $row) {
@@ -159,35 +186,29 @@ class GuruMapelImport implements ToCollection
 
         $kelas = $this->ambilKelas($info);
 
-        // Cari atau buat Mapel di tabel master (mata_pelajarans)
-        $masterMapel = MataPelajaran::firstOrCreate(
-            ['nama_mapel' => $mapel],
-            [
-                'kode_mapel' => strtoupper(substr($mapel, 0, 3)),
-                'deskripsi'  => 'Dibuat otomatis dari import Excel'
-            ]
-        );
-
-        // Cek pakai mata_pelajaran_id
         $sudahAda = DB::table('kelas_guru')
             ->where('kelas_id', $kelas->id)
             ->where('guru_id', $guru->id)
-            ->where('mata_pelajaran_id', $masterMapel->id)
+            ->where('mata_pelajaran', $mapel)
             ->exists();
 
         if (! $sudahAda) {
             DB::table('kelas_guru')->insert([
-                'kelas_id'          => $kelas->id,
-                'guru_id'           => $guru->id,
-                'mata_pelajaran_id' => $masterMapel->id,
-                'hari'              => null,
-                'jam_mulai'         => null,
-                'jam_selesai'       => null,
-                'created_at'        => now(),
-                'updated_at'        => now(),
+                'kelas_id'       => $kelas->id,
+                'guru_id'        => $guru->id,
+                'mata_pelajaran' => $mapel,
+                'hari'           => null,
+                'jam_mulai'      => null,
+                'jam_selesai'    => null,
+                'created_at'     => now(),
+                'updated_at'     => now(),
             ]);
             $this->laporan['pelajaran']++;
         }
+
+        // Nama mapel paten: dibuat sekali di master, penulisan sudah dirapikan KelasNormalizer
+        $master = Mapel::firstOrCreate(['nama' => $mapel]);
+        $this->mapelGuru[$guru->id][$master->id] = true;
     }
 
     private function ambilKelas(array $info): Kelas
@@ -205,6 +226,11 @@ class GuruMapelImport implements ToCollection
 
         if ($kelas->wasRecentlyCreated) {
             $this->laporan['kelas_baru']++;
+        }
+
+        if ($info['ambigu']) {
+            $this->laporan['peringatan'][] = "Kelas \"{$info['nama_kelas']}\" ditulis kurang lengkap di Excel (tanpa rombel/jenjang). "
+                . 'Dibuat apa adanya; cek apakah perlu digabung dengan kelas lain.';
         }
 
         return $this->cacheKelas[$kunci] = $kelas;

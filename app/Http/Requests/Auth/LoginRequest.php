@@ -46,7 +46,7 @@ class LoginRequest extends FormRequest
 
         // Batasi login hanya untuk role yang sesuai dengan halaman login yang dipakai
         if ($roles) {
-            $credentials['role_scope'] = fn ($query) => $query->whereIn('role', $roles);
+            $credentials['role_scope'] = fn ($query) => $query->forPortal($roles);
         }
 
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {

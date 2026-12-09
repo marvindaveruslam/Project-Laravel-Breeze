@@ -19,7 +19,7 @@ class EnsureRole
             return redirect()->route('login');
         }
 
-        if (in_array($user->role, $roles, true)) {
+        if ($user->hasRole(...$roles)) {
             return $next($request);
         }
 

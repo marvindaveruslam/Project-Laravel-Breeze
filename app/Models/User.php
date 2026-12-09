@@ -68,6 +68,61 @@ class User extends Authenticatable
         return in_array($this->role, [self::ROLE_WALIKELAS, self::ROLE_GURU], true);
     }
 
+    /**
+     * Cek peran, termasuk peran ganda yang dibaca dari DATA (bukan hanya kolom users.role):
+     * - role 'guru' yang tercatat sebagai wali kelas (kelas.walikelas_id) dianggap juga 'walikelas'
+     * - role 'walikelas' yang juga mengajar mapel (kelas_guru) dianggap juga 'guru'
+     */
+    public function hasRole(string ...$roles): bool
+    {
+        if (in_array($this->role, $roles, true)) {
+            return true;
+        }
+
+        if ($this->role === self::ROLE_GURU && in_array(self::ROLE_WALIKELAS, $roles, true)) {
+            return $this->walikelasKelasIds() !== [];
+        }
+
+        if ($this->role === self::ROLE_WALIKELAS && in_array(self::ROLE_GURU, $roles, true)) {
+            return $this->teachingKelasIds() !== [];
+        }
+
+        return false;
+    }
+
+    /** Wali kelas menurut role ATAU menurut data penunjukan wali kelas */
+    public function isWalikelas(): bool
+    {
+        return $this->hasRole(self::ROLE_WALIKELAS);
+    }
+
+    /**
+     * Batasi pencarian akun saat login per portal.
+     * Akun peran ganda boleh masuk lewat kedua portal (walikelas & guru).
+     */
+    public function scopeForPortal($query, array $roles)
+    {
+        return $query->where(function ($w) use ($roles) {
+            $w->whereIn('role', $roles);
+
+            if (in_array(self::ROLE_WALIKELAS, $roles, true)) {
+                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_GURU)->whereExists(
+                    fn ($s) => $s->selectRaw('1')->from('gurus')
+                        ->join('kelas', 'kelas.walikelas_id', '=', 'gurus.id')
+                        ->whereColumn('gurus.user_id', 'users.id')
+                ));
+            }
+
+            if (in_array(self::ROLE_GURU, $roles, true)) {
+                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_WALIKELAS)->whereExists(
+                    fn ($s) => $s->selectRaw('1')->from('gurus')
+                        ->join('kelas_guru', 'kelas_guru.guru_id', '=', 'gurus.id')
+                        ->whereColumn('gurus.user_id', 'users.id')
+                ));
+            }
+        });
+    }
+
     public function guru()
     {
         return $this->hasOne(Guru::class);

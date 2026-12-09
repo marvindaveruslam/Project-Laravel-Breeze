@@ -85,7 +85,7 @@ const getLogoName = () => {
 // Ambil role/title user
 // Admin & operator melihat semua menu; walikelas/guru hanya modul santri & nilai
 const isAdminLike = computed(() => ['admin', 'operator'].includes(user.value.role));
-const isWalikelas = computed(() => user.value.role === 'walikelas');
+const isWalikelas = computed(() => user.value.role === 'walikelas' || user.value.is_walikelas === true);
 const isGuruPengajar = computed(() => ['walikelas', 'guru'].includes(user.value.role));
 
 const getRole = () => {

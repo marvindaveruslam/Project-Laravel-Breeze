@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Kelas;
 use App\Models\Guru;
-use App\Models\MataPelajaran;
+use App\Models\Mapel;
 use App\Support\KelasNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -49,21 +49,20 @@ class KelasController extends Controller
     // Menampilkan detail kelas
     public function show(Kelas $kelas)
     {
+        // Memuat relasi: walikelas, gurus (beserta pivot jadwal), dan santris
         $kelas->load(['walikelas', 'gurus', 'santris']);
         
+        // Mengambil daftar semua guru dari tabel 'gurus'
         $daftarGuru = Guru::orderBy('nama')->get();
-        
-        // PERBAIKAN: Gunakan MataPelajaran dan kolom nama_mapel
-        $daftarMapel = MataPelajaran::orderBy('nama_mapel')->get(['id', 'nama_mapel']);
 
         return Inertia::render('Dashboard/Classes/DetailClass', [
-            'kelas'       => $kelas,
-            'daftarGuru'  => $daftarGuru,
-            'daftarMapel' => $daftarMapel,
+            'kelas' => $kelas,
+            'daftarGuru' => $daftarGuru,
+            'daftarMapel' => Mapel::orderBy('nama')->get(['id', 'nama']),
         ]);
     }
 
-    // Menyimpan Guru/Jadwal ke Kelas
+    // Menyimpan Guru/Jadwal ke Kelas (PENGAMPU; tidak mengubah wali kelas)
     public function storeGuru(Request $request, Kelas $kelas)
     {
         $validated = $request->validate([
@@ -74,13 +73,13 @@ class KelasController extends Controller
             'jam_selesai' => 'required|after:jam_mulai',
         ]);
 
-        // Cari ID Mapel berdasarkan nama yang dikirim dari Vue
-        $mapelId = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
+        // Nama mapel harus ada di master, dan guru maksimal mengampu 3 mapel
+        $mapel = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
 
-        // Cek bentrok jadwal
+        // Guru boleh mengajar banyak kelas, tapi jangan dobel di kelas + mapel + hari + jam yang sama
         $dobel = $kelas->gurus()
             ->where('gurus.id', $validated['guru_id'])
-            ->wherePivot('mata_pelajaran_id', $mapelId) // Gunakan ID
+            ->wherePivot('mata_pelajaran', $mapel)
             ->wherePivot('hari', $validated['hari'])
             ->wherePivot('jam_mulai', $validated['jam_mulai'])
             ->exists();
@@ -91,9 +90,9 @@ class KelasController extends Controller
             ]);
         }
 
-        // Simpan ke tabel pivot kelas_guru pakai ID
+        // Simpan ke tabel pivot kelas_guru
         $kelas->gurus()->attach($validated['guru_id'], [
-            'mata_pelajaran_id' => $mapelId, 
+            'mata_pelajaran' => $mapel,
             'hari' => $validated['hari'],
             'jam_mulai' => $validated['jam_mulai'],
             'jam_selesai' => $validated['jam_selesai'],
@@ -102,38 +101,40 @@ class KelasController extends Controller
         return back()->with('success', 'Guru dan jadwal berhasil ditambahkan ke kelas.');
     }
 
-    // Mengupdate Jadwal Guru
+    // Mengupdate Jadwal Guru (Dipanggil dari tombol Edit di samping Hapus)
     public function updateGuru(Request $request, Kelas $kelas, $guruId)
     {
         $validated = $request->validate([
-            'guru_id' => 'required|exists:gurus,id',
+            'guru_id' => 'required|exists:gurus,id', // Tambahan: Jika guru diganti
             'mata_pelajaran' => 'required|string|max:255',
             'hari' => 'required|string',
             'jam_mulai' => 'required',
             'jam_selesai' => 'required|after:jam_mulai',
         ]);
 
-        // Cari ID Mapel
-        $mapelId = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
+        // Nama mapel harus ada di master (paten)
+        $validated['mata_pelajaran'] = $this->mapelPaten($validated['mata_pelajaran'], (int) $validated['guru_id']);
 
+        // Cek apakah relasi guru-kelas ini ada
         $existing = $kelas->gurus()->where('guru_id', $guruId)->first();
         
         if (!$existing) {
             return back()->withErrors(['guru_id' => 'Data jadwal tidak ditemukan.']);
         }
 
-        // Update atau ganti guru
+        // Jika guru diganti, kita perlu detach yang lama dan attach yang baru
         if ($guruId != $validated['guru_id']) {
             $kelas->gurus()->detach($guruId);
             $kelas->gurus()->attach($validated['guru_id'], [
-                'mata_pelajaran_id' => $mapelId, // Gunakan ID
+                'mata_pelajaran' => $validated['mata_pelajaran'],
                 'hari' => $validated['hari'],
                 'jam_mulai' => $validated['jam_mulai'],
                 'jam_selesai' => $validated['jam_selesai'],
             ]);
         } else {
+            // Jika guru tetap sama, cukup update pivotnya
             $kelas->gurus()->updateExistingPivot($guruId, [
-                'mata_pelajaran_id' => $mapelId, // Gunakan ID
+                'mata_pelajaran' => $validated['mata_pelajaran'],
                 'hari' => $validated['hari'],
                 'jam_mulai' => $validated['jam_mulai'],
                 'jam_selesai' => $validated['jam_selesai'],
@@ -146,7 +147,9 @@ class KelasController extends Controller
     // Menghapus Guru/Jadwal dari Kelas
     public function destroyGuru(Kelas $kelas, $guruId)
     {
+        // Menghapus relasi dari tabel pivot kelas_guru
         $kelas->gurus()->detach($guruId);
+
         return back()->with('success', 'Jadwal guru berhasil dihapus.');
     }
 
@@ -154,7 +157,7 @@ class KelasController extends Controller
     public function updateWalikelas(Request $request, Kelas $kelas)
     {
         $validated = $request->validate([
-            'walikelas_id' => 'nullable|exists:gurus,id',
+            'walikelas_id' => 'nullable|exists:gurus,id', // Boleh kosong atau ID guru
         ]);
 
         $oldGuruId = $kelas->walikelas_id;
@@ -163,6 +166,8 @@ class KelasController extends Controller
             'walikelas_id' => $validated['walikelas_id']
         ]);
 
+        // Sinkronkan role akun: walikelas baru -> 'walikelas', yang lama -> 'guru'
+        // (akun admin/operator tidak pernah diubah)
         $this->syncWalikelasRole($validated['walikelas_id'] ?? null);
         if ($oldGuruId && (int) $oldGuruId !== (int) ($validated['walikelas_id'] ?? 0)) {
             $this->syncWalikelasRole($oldGuruId);
@@ -172,15 +177,15 @@ class KelasController extends Controller
     }
 
     /**
-     * Cari ID mapel dari nama yang dikirim Vue, dan pastikan guru tidak melebihi batas.
+     * Mapel hanya boleh dari master `mapels` (nama paten) dan guru maksimal 3 mapel.
+     * Mengembalikan nama resmi dari master.
      */
-    private function mapelPaten(string $input, int $guruId): int
+    private function mapelPaten(string $input, int $guruId): string
     {
         $dicari = KelasNormalizer::mapel($input);
 
-        // PERBAIKAN: Gunakan MataPelajaran dan kolom nama_mapel
-        $mapel = MataPelajaran::whereRaw('LOWER(nama_mapel) = ?', [mb_strtolower($dicari)])->first()
-            ?? MataPelajaran::whereRaw('LOWER(nama_mapel) = ?', [mb_strtolower(KelasNormalizer::bersihkan($input))])->first();
+        $mapel = Mapel::whereRaw('LOWER(nama) = ?', [mb_strtolower($dicari)])->first()
+            ?? Mapel::whereRaw('LOWER(nama) = ?', [mb_strtolower(KelasNormalizer::bersihkan($input))])->first();
 
         if (! $mapel) {
             throw ValidationException::withMessages([
@@ -189,21 +194,20 @@ class KelasController extends Controller
         }
 
         $guru = Guru::findOrFail($guruId);
-        // Jika Anda masih pakai fitur maks 3 mapel di tabel guru_mapel (opsional)
-        if (method_exists($guru, 'tambahMapel')) {
-            if (! $guru->tambahMapel($mapel->id)) {
-                throw ValidationException::withMessages([
-                    'mata_pelajaran' => $guru->nama . ' sudah mengampu ' . Guru::MAKS_MAPEL . ' mata pelajaran (batas maksimal).',
-                ]);
-            }
+        if (! $guru->tambahMapel($mapel->id)) {
+            throw ValidationException::withMessages([
+                'mata_pelajaran' => $guru->nama . ' sudah mengampu ' . Guru::MAKS_MAPEL . ' mata pelajaran (batas maksimal).',
+            ]);
         }
 
-        return $mapel->id; // Kembalikan ID, bukan nama
+        return $mapel->nama;
     }
 
     private function syncWalikelasRole($guruId): void
     {
-        if (! $guruId) return;
+        if (! $guruId) {
+            return;
+        }
 
         $guru = \App\Models\Guru::with('user')->find($guruId);
         if (! $guru || ! $guru->user || ! in_array($guru->user->role, ['guru', 'walikelas'], true)) {
@@ -214,41 +218,56 @@ class KelasController extends Controller
         $guru->user->update(['role' => $masihWalikelas ? 'walikelas' : 'guru']);
     }
 
-    // ... (method edit, update, destroy biarkan sama) ...
+    // Menampilkan form edit kelas
     public function edit(Kelas $kelas)
     {
-        return Inertia::render('Dashboard/Classes/SingleClass', ['kelas' => $kelas]);
+        return Inertia::render('Dashboard/Classes/SingleClass', [
+            'kelas' => $kelas
+        ]);
     }
 
+    // Mengupdate data kelas
     public function update(Request $request, Kelas $kelas)
     {
         $validated = $request->validate([
             'nama_kelas' => 'required|string|max:255',
             'tingkat' => 'required|string|max:50',
         ]);
+
         $kelas->update($validated);
-        return redirect()->route('dashboard.classes')->with('success', 'Data kelas berhasil diperbarui.');
+
+        return redirect()
+            ->route('dashboard.classes')
+            ->with('success', 'Data kelas berhasil diperbarui.');
     }
 
+    // Menghapus data kelas
     public function destroy(Kelas $kelas)
     {
         $kelas->delete();
-        return redirect()->route('dashboard.classes')->with('success', 'Data kelas berhasil dihapus.');
+
+        return redirect()
+            ->route('dashboard.classes')
+            ->with('success', 'Data kelas berhasil dihapus.');
     }
 
     // ==========================================
-    // METHOD UNTUK IMPORT EXCEL
+    // TAMBAHAN BARU: METHOD UNTUK IMPORT EXCEL
     // ==========================================
     public function import(Request $request)
     {
+        // Validasi file yang diupload
         $request->validate([
-            'file_excel' => 'required|mimes:xlsx,xls,csv|max:5120',
+            'file_excel' => 'required|mimes:xlsx,xls,csv|max:5120', // Maksimal 5MB
         ]);
 
         try {
+            // Menjalankan proses import menggunakan class GuruKelasImport
             Excel::import(new GuruKelasImport, $request->file('file_excel'));
+            
             return back()->with('success', 'Data Kelas, Guru, dan Jadwal berhasil diimport!');
         } catch (\Exception $e) {
+            // Menangkap error jika format Excel salah atau ada masalah database
             return back()->withErrors(['file_excel' => 'Terjadi kesalahan saat import: ' . $e->getMessage()]);
         }
     }

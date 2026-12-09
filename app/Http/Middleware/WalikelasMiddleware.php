@@ -12,10 +12,10 @@ class WalikelasMiddleware
     {
         // Asumsi: user yang login adalah Guru (ada di model Guru)
         // Cek role guru
-        if (auth()->check() && auth()->user()->role === 'walikelas') {
+        if (auth()->check() && auth()->user()->isWalikelas()) {
             return $next($request);
         }
 
-        return redirect()->route('dashboard')->with('error', 'Akses ditolak! Hanya Walikelas yang bisa mengakses halaman ini.');
+        return redirect()->route('dashboard.santri')->with('error', 'Akses ditolak! Hanya Walikelas yang bisa mengakses halaman ini.');
     }
 }
