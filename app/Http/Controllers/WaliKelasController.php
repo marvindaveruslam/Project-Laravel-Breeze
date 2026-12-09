@@ -6,14 +6,13 @@ use App\Models\Kelas;
 use App\Models\Nilai;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
+use App\Models\MataPelajaran;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 /**
- * Halaman pengelolaan nilai untuk wali kelas (admin/operator bisa memilih kelas mana pun).
- *
- * Hanya nilai berstatus "terkirim" yang tampil di sini, yaitu yang sudah dikirim guru pengampu
- * (atau diinput langsung oleh wali kelas/admin).
+ * Halaman pengelolaan nilai untuk wali kelas.
  */
 class WaliKelasController extends Controller
 {
@@ -48,59 +47,71 @@ class WaliKelasController extends Controller
             ->get(['id', 'nis', 'nama', 'jenis_kelamin']);
         $jumlahSantri = $santris->count();
 
-        // Semua nilai kelas pada tahun ajaran ini
+        // Ambil semua nilai kelas pada tahun ajaran ini
         $semua = Nilai::where('kelas_id', $kelas->id)
             ->where('tahun_ajaran_id', $tahunId)
             ->get();
 
         $terkirim = $semua->where('status', Nilai::TERKIRIM);
 
-        // Daftar mapel = jadwal kelas + mapel yang sudah punya nilai
-        $namaMapel = collect($kelasModel->daftarMapel());
-        foreach ($semua->pluck('mapel')->unique() as $m) {
-            if (! $namaMapel->contains(fn ($x) => mb_strtolower($x) === mb_strtolower($m))) {
-                $namaMapel->push($m);
+        // Ambil daftar mapel yang diajarkan di kelas ini (dari jadwal) + mapel yang sudah ada nilainya
+        $mapelIds = DB::table('kelas_guru')
+            ->where('kelas_id', $kelas->id)
+            ->whereNotNull('mata_pelajaran_id')
+            ->pluck('mata_pelajaran_id')
+            ->unique()
+            ->toArray();
+        
+        foreach ($semua->pluck('mata_pelajaran_id')->unique() as $mid) {
+            if ($mid && !in_array($mid, $mapelIds)) {
+                $mapelIds[] = $mid;
             }
         }
 
+        $daftarMapel = MataPelajaran::whereIn('id', $mapelIds)->orderBy('nama_mapel')->get();
+
         // Guru pengampu tiap mapel
-        $guruPerMapel = \Illuminate\Support\Facades\DB::table('kelas_guru')
+        $guruPerMapel = DB::table('kelas_guru')
             ->join('gurus', 'gurus.id', '=', 'kelas_guru.guru_id')
             ->where('kelas_guru.kelas_id', $kelas->id)
-            ->whereNotNull('kelas_guru.mata_pelajaran')
-            ->get(['kelas_guru.mata_pelajaran as mapel', 'gurus.nama'])
-            ->groupBy(fn ($r) => mb_strtolower(trim($r->mapel)))
+            ->whereNotNull('kelas_guru.mata_pelajaran_id')
+            ->get(['kelas_guru.mata_pelajaran_id as mapel_id', 'gurus.nama'])
+            ->groupBy('mapel_id')
             ->map(fn ($g) => $g->pluck('nama')->unique()->values()->all());
 
         // Kelengkapan per mapel per cawu
-        $mapels = $namaMapel->values()->map(function ($m) use ($semua, $terkirim, $jumlahSantri, $guruPerMapel) {
+        $mapels = $daftarMapel->map(function ($m) use ($semua, $terkirim, $jumlahSantri, $guruPerMapel) {
             $perCawu = [];
             foreach (Nilai::CAWU as $c) {
-                $k = $terkirim->filter(fn ($n) => $n->cawu === $c && mb_strtolower($n->mapel) === mb_strtolower($m));
-                $draft = $semua->filter(fn ($n) => $n->cawu === $c && $n->status === Nilai::DRAFT && mb_strtolower($n->mapel) === mb_strtolower($m))->count();
+                // Filter berdasarkan ID mapel dan cawu
+                $k = $terkirim->filter(fn ($n) => $n->cawu === $c && $n->mata_pelajaran_id === $m->id);
+                $draft = $semua->filter(fn ($n) => $n->cawu === $c && $n->status === Nilai::DRAFT && $n->mata_pelajaran_id === $m->id)->count();
+                
                 $harian = $k->whereNotNull('nilai_harian')->count();
                 $ujian  = $k->whereNotNull('nilai_ujian')->count();
 
                 $perCawu[$c] = [
                     'harian'     => $harian,
                     'ujian'      => $ujian,
-                    'draft'      => $draft, // masih diedit guru, belum dikirim
+                    'draft'      => $draft,
                     'lengkap'    => $jumlahSantri > 0 && $harian >= $jumlahSantri && $ujian >= $jumlahSantri,
                     'dikirim_at' => $k->whereNotNull('dikirim_at')->max('dikirim_at')?->toIso8601String(),
                 ];
             }
 
             return [
-                'nama'  => $m,
-                'guru'  => $guruPerMapel[mb_strtolower($m)] ?? [],
+                'id'    => $m->id,
+                'nama'  => $m->nama_mapel,
+                'guru'  => $guruPerMapel[$m->id] ?? [],
                 'cawu'  => $perCawu,
             ];
         })->all();
 
-        // nilai[santri_id][mapel][cawu] = [harian, ujian, akhir]
+        // Susun nilai untuk dikirim ke Vue
+        // Format: nilai[santri_id][mapel_id][cawu]
         $nilai = [];
         foreach ($terkirim as $n) {
-            $nilai[$n->santri_id][$n->mapel][$n->cawu] = [
+            $nilai[$n->santri_id][$n->mata_pelajaran_id][$n->cawu] = [
                 'harian' => $n->nilai_harian,
                 'ujian'  => $n->nilai_ujian,
                 'akhir'  => $n->nilai_akhir,

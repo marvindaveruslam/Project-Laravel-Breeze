@@ -21,7 +21,7 @@ class Nilai extends Model
         'kelas_id',
         'tahun_ajaran_id',
         'guru_id',
-        'mapel',
+        'mata_pelajaran_id', // <--- PERBAIKAN: Ganti 'mapel' menjadi 'mata_pelajaran_id'
         'cawu',
         'nilai_harian',
         'nilai_ujian',
@@ -56,6 +56,14 @@ class Nilai extends Model
     public function guru()
     {
         return $this->belongsTo(Guru::class);
+    }
+
+    /**
+     * Relasi ke Mata Pelajaran (TAMBAHAN BARU)
+     */
+    public function mataPelajaran()
+    {
+        return $this->belongsTo(MataPelajaran::class, 'mata_pelajaran_id');
     }
 
     /** Rata-rata nilai harian & ujian (hanya yang terisi), dibulatkan. */

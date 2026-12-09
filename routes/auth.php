@@ -12,18 +12,11 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    // Registrasi Admin/Operator (bawaan Breeze)
     Route::get('register', [RegisteredUserController::class, 'create'])
        ->name('register');
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
-    // Registrasi Khusus Guru (BARU)
-    Route::get('register-guru', [RegisteredUserController::class, 'createGuru'])
-        ->name('register.guru');
-    Route::post('register-guru', [RegisteredUserController::class, 'storeGuru']);
-
-    // Login Admin/Operator
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
@@ -40,7 +33,6 @@ Route::middleware('guest')->group(function () {
     Route::post('login/guru', [AuthenticatedSessionController::class, 'store'])
         ->defaults('portal', 'guru');
 
-    // Lupa Password
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');
 

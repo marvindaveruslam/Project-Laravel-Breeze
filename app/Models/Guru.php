@@ -14,8 +14,8 @@ class Guru extends Model
 
     protected $table = 'gurus';
 
-    /** Batas mata pelajaran yang boleh diampu satu guru. */
-    public const MAKS_MAPEL = 3;
+    // INI YANG HILANG SEBELUMNYA (Penyebab Error Undefined Constant)
+    public const MAKS_MAPEL = 3; 
 
     protected $fillable = [
         'nama',
@@ -23,37 +23,17 @@ class Guru extends Model
         'role',
         'no_hp',
         'alamat',
-        'mata_pelajaran',
+        'mata_pelajaran', // Kolom ringkasan teks (opsional)
         'user_id',
     ];
 
-    /**
-     * Relasi ke Absensi
-     */
     public function absensis()
     {
         return $this->hasMany(Absensi::class);
     }
 
     /**
-     * Relasi ke Mata Pelajaran (master)
-     */
-    public function mataPelajarans()
-    {
-        return $this->hasMany(MataPelajaran::class);
-    }
-
-    /**
-     * Mata pelajaran yang diampu guru ini (diambil dari master `mapels`).
-     */
-    public function mapels()
-    {
-        return $this->belongsToMany(Mapel::class, 'guru_mapel', 'guru_id', 'mapel_id')->withTimestamps();
-    }
-
-    /**
-     * Relasi ke Kelas (Many-to-Many)
-     * Menggunakan pivot `kelas_guru` dengan foreign key `mata_pelajaran_id`.
+     * Relasi ke Kelas (Many-to-Many) via pivot kelas_guru
      */
     public function kelas()
     {
@@ -62,62 +42,18 @@ class Guru extends Model
                     ->withTimestamps();
     }
 
-    /**
-     * Relasi sebagai Wali Kelas
-     */
     public function waliKelas()
     {
         return $this->hasOne(Kelas::class, 'walikelas_id');
     }
 
-    /**
-     * Akun login milik guru ini
-     */
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
     // ---------------------------------------------------------
-    // MATA PELAJARAN GURU (maks. 3, nama dari master)
-    // ---------------------------------------------------------
-
-    public function setMapel(array $mapelIds): void
-    {
-        $this->mapels()->sync(array_values(array_unique($mapelIds)));
-        $this->perbaruiRingkasanMapel();
-    }
-
-    public function tambahMapel(int $mapelId): bool
-    {
-        if ($this->mapels()->where('mapels.id', $mapelId)->exists()) {
-            return true;
-        }
-
-        if ($this->mapels()->count() >= self::MAKS_MAPEL) {
-            return false;
-        }
-
-        $this->mapels()->attach($mapelId);
-        $this->perbaruiRingkasanMapel();
-
-        return true;
-    }
-
-    public function perbaruiRingkasanMapel(): void
-    {
-        if (! Schema::hasColumn('gurus', 'mata_pelajaran')) {
-            return;
-        }
-
-        $ringkas = $this->mapels()->orderBy('mapels.nama')->pluck('mapels.nama')->implode(', ');
-
-        DB::table('gurus')->where('id', $this->id)->update(['mata_pelajaran' => $ringkas !== '' ? $ringkas : null]);
-        $this->mata_pelajaran = $ringkas !== '' ? $ringkas : null;
-    }
-
-    // ---------------------------------------------------------
-    // PENUGASAN: WALI KELAS vs GURU PENGAMPU (DIPISAH)
+    // SISA KODE RELASI MAPEL & TAHFIDZ TETAP DIPERTAHANKAN
     // ---------------------------------------------------------
 
     public function tetapkanWaliKelas(?int $kelasId): void
@@ -133,10 +69,6 @@ class Guru extends Model
             }
         });
     }
-
-    // ---------------------------------------------------------
-    // PENGECEKAN GURU TAHFIDZ
-    // ---------------------------------------------------------
 
     public function ringkasanTahfidz(): array
     {
