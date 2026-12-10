@@ -23,8 +23,15 @@ class GuruController extends Controller
      */
     public static function dataHalaman(): array
     {
+        return ['gurus' => self::daftarGuru()] + self::opsiForm();
+    }
+
+    /**
+     * Pilihan untuk form tambah/edit guru (dipakai juga oleh Dashboard utama).
+     */
+    public static function opsiForm(): array
+    {
         return [
-            'gurus'      => self::daftarGuru(),
             'daftarMapel' => Mapel::orderBy('nama')->get(['id', 'nama']),
             'daftarKelas' => Kelas::with('walikelas:id,nama')
                 ->orderBy('tingkat')->orderBy('nama_kelas')
@@ -285,7 +292,7 @@ class GuruController extends Controller
             $pesan .= " Tautan atur password dikirim ke {$akun->email}.";
         }
 
-        $respon = redirect()->route('dashboard.guru')->with('success', $pesan);
+        $respon = redirect()->route(request()->boolean('dari_dashboard') ? 'dashboard.index' : 'dashboard.guru')->with('success', $pesan);
 
         return $peringatan ? $respon->with('warning', [$peringatan]) : $respon;
     }

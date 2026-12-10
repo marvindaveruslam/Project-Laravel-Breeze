@@ -60,7 +60,7 @@ class SantriController extends Controller
         });
 
         return redirect()
-            ->route('dashboard.santri')
+            ->route($request->boolean('dari_dashboard') ? 'dashboard.index' : 'dashboard.santri')
             ->with('success', 'Data santri berhasil ditambahkan.');
     }
 

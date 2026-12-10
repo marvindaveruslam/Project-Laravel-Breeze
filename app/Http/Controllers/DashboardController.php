@@ -7,6 +7,7 @@ use App\Models\Kelas;
 use App\Models\Guru;
 use App\Models\Mapel;
 use App\Models\Absensi;
+use App\Models\TahunAjaran;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -19,7 +20,7 @@ class DashboardController extends Controller
     public function index(Request $request): Response
     {
         // Data Santri
-        $santris = Santri::with('kelas')->latest()->get();
+        $santris = Santri::with(['kelas', 'tahunAjaran'])->latest()->get();
         $totalSantri = $santris->count();
         $lakiLaki = $santris->where('jenis_kelamin', '1')->count();
         $perempuan = $santris->where('jenis_kelamin', '2')->count();
@@ -71,31 +72,33 @@ class DashboardController extends Controller
         $recentActivities = collect();
 
         // Aktivitas dari Santri (5 terbaru)
-        $santris->take(5)->each(function($s) use (&$recentActivities) {
+        $santris->take(5)->each(function ($s) use (&$recentActivities) {
             $recentActivities->push([
                 'type' => 'santri',
                 'name' => $s->nama,
                 'class' => $s->kelas->nama_kelas ?? '-',
                 'action' => 'Santri terdaftar',
-                'time' => $s->created_at->diffForHumans(),
-                'status' => 'success'
+                'time' => $s->created_at?->diffForHumans(),
+                'at' => $s->created_at?->timestamp ?? 0,
+                'status' => 'success',
             ]);
         });
 
         // Aktivitas dari Guru (5 terbaru)
-        $gurus->take(5)->each(function($g) use (&$recentActivities) {
+        $gurus->take(5)->each(function ($g) use (&$recentActivities) {
             $recentActivities->push([
                 'type' => 'guru',
                 'name' => $g->nama,
                 'class' => $g->mata_pelajaran ?? '-',
                 'action' => 'Guru terdaftar',
-                'time' => $g->created_at->diffForHumans(),
-                'status' => 'info'
+                'time' => $g->created_at?->diffForHumans(),
+                'at' => $g->created_at?->timestamp ?? 0,
+                'status' => 'info',
             ]);
         });
 
-        // Sort by time (terbaru) dan ambil 10
-        $recentActivities = $recentActivities->sortByDesc('time')->take(10)->values();
+        // Urutkan berdasarkan waktu sebenarnya (bukan teks "x menit lalu")
+        $recentActivities = $recentActivities->sortByDesc('at')->take(10)->values();
 
         return Inertia::render('Dashboard', [
             'santris' => $santris,
@@ -118,7 +121,9 @@ class DashboardController extends Controller
                 'persentase_hadir' => $persentaseHadir,
             ],
             'recent_activities' => $recentActivities,
-        ]);
+            'tahunAjarans' => TahunAjaran::orderByDesc('nama')->get(),
+            'tahunAjaranAktif' => TahunAjaran::aktif()?->nama,
+        ] + GuruController::opsiForm());
     }
 
     /**
