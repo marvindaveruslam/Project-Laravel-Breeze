@@ -6,8 +6,6 @@ import Swal from "sweetalert2";
 
 /**
  * Pengelolaan nilai oleh wali kelas.
- * Menampilkan nilai yang sudah dikirim guru pengampu, dikelompokkan per santri, mata pelajaran,
- * cawu, dan tahun ajaran, serta kelengkapan nilai harian & ujian.
  */
 const props = defineProps({
     kelas: { type: Object, default: null },
@@ -59,11 +57,13 @@ const cawuAktif = ref(1);
 const santriAktif = ref(props.santris[0]?.id ?? null);
 watch(() => props.santris, (s) => { if (!s.find((x) => x.id === santriAktif.value)) santriAktif.value = s[0]?.id ?? null; });
 
-const sel_ = (sid, mapel, c) => props.nilai?.[sid]?.[mapel]?.[c] ?? null;
+// PENTING: Ambil data nilai menggunakan ID Mapel (bukan nama)
+const sel_ = (sid, mapelId, c) => props.nilai?.[sid]?.[mapelId]?.[c] ?? null;
 const tampil = (v) => (v === null || v === undefined ? "–" : v);
 
 const ratarata = (sid, c) => {
-    const a = props.mapels.map((m) => sel_(sid, m.nama, c)?.akhir).filter((v) => v !== null && v !== undefined);
+    // PENTING: mapel.id (bukan m.nama)
+    const a = props.mapels.map((m) => sel_(sid, m.id, c)?.akhir).filter((v) => v !== null && v !== undefined);
     return a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : "–";
 };
 
@@ -103,7 +103,7 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
             <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
                 <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 rounded-t-lg">
                     <h3 class="text-sm font-bold text-gray-900">Kelengkapan Nilai per Mata Pelajaran</h3>
-                    <p class="text-xs text-gray-500">H = nilai harian, U = nilai ujian (jumlah santri yang sudah terisi dan terkirim). Klik sel untuk mengelola nilainya.</p>
+                    <!-- Teks keterangan panjang sudah dihapus -->
                 </div>
                 <p v-if="mapels.length === 0" class="text-sm text-gray-500 text-center py-6">Belum ada mata pelajaran di jadwal kelas ini.</p>
                 <div v-else class="overflow-x-auto">
@@ -116,12 +116,13 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="m in mapels" :key="m.nama" class="border-b">
+                            <tr v-for="m in mapels" :key="m.id" class="border-b">
                                 <td class="px-3 py-2 font-medium text-gray-900">{{ m.nama }}</td>
                                 <td class="px-3 py-2 text-xs text-gray-500">{{ m.guru.join(", ") || "-" }}</td>
                                 <td v-for="c in CAWU" :key="c" class="px-2 py-1.5 text-center">
+                                    <!-- PENTING: Link pakai mata_pelajaran_id -->
                                     <Link
-                                        :href="route('dashboard.nilai', { kelas_id: kelas.id, mapel: m.nama, cawu: c, tahun_ajaran_id: tahun })"
+                                        :href="route('dashboard.nilai', { kelas_id: kelas.id, mata_pelajaran_id: m.id, cawu: c, tahun_ajaran_id: tahun })"
                                         class="block border rounded-md px-2 py-1 text-xs leading-tight hover:opacity-80"
                                         :class="kelasSel(sel(m, c))"
                                     >
@@ -159,7 +160,7 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                                 <tr>
                                     <th class="px-2 py-2 w-8">No</th>
                                     <th class="px-2 py-2 min-w-[10rem]">Santri</th>
-                                    <th v-for="m in mapels" :key="m.nama" class="px-2 py-2 text-center whitespace-nowrap">{{ m.nama }}</th>
+                                    <th v-for="m in mapels" :key="m.id" class="px-2 py-2 text-center whitespace-nowrap">{{ m.nama }}</th>
                                     <th class="px-2 py-2 text-center">Rata²</th>
                                     <th class="px-2 py-2"></th>
                                 </tr>
@@ -171,9 +172,10 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                                         <div class="font-medium text-gray-900">{{ s.nama }}</div>
                                         <div class="text-xs text-gray-500">{{ s.nis }}</div>
                                     </td>
-                                    <td v-for="m in mapels" :key="m.nama" class="px-2 py-1.5 text-center text-xs whitespace-nowrap">
-                                        <template v-if="sel_(s.id, m.nama, cawuAktif)">
-                                            {{ tampil(sel_(s.id, m.nama, cawuAktif).harian) }} / {{ tampil(sel_(s.id, m.nama, cawuAktif).ujian) }}
+                                    <!-- PENTING: pakai m.id untuk ambil data -->
+                                    <td v-for="m in mapels" :key="m.id" class="px-2 py-1.5 text-center text-xs whitespace-nowrap">
+                                        <template v-if="sel_(s.id, m.id, cawuAktif)">
+                                            {{ tampil(sel_(s.id, m.id, cawuAktif).harian) }} / {{ tampil(sel_(s.id, m.id, cawuAktif).ujian) }}
                                         </template>
                                         <span v-else class="text-gray-300">–</span>
                                     </td>
@@ -208,12 +210,13 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="m in mapels" :key="m.nama" class="border-b">
+                                <!-- PENTING: pakai m.id -->
+                                <tr v-for="m in mapels" :key="m.id" class="border-b">
                                     <td class="px-2 py-1.5 text-left font-medium text-gray-900">{{ m.nama }}</td>
                                     <template v-for="c in CAWU" :key="c">
-                                        <td class="px-2 py-1.5 border-l">{{ tampil(sel_(santriAktif, m.nama, c)?.harian) }}</td>
-                                        <td class="px-2 py-1.5">{{ tampil(sel_(santriAktif, m.nama, c)?.ujian) }}</td>
-                                        <td class="px-2 py-1.5 font-semibold">{{ tampil(sel_(santriAktif, m.nama, c)?.akhir) }}</td>
+                                        <td class="px-2 py-1.5 border-l">{{ tampil(sel_(santriAktif, m.id, c)?.harian) }}</td>
+                                        <td class="px-2 py-1.5">{{ tampil(sel_(santriAktif, m.id, c)?.ujian) }}</td>
+                                        <td class="px-2 py-1.5 font-semibold">{{ tampil(sel_(santriAktif, m.id, c)?.akhir) }}</td>
                                     </template>
                                 </tr>
                             </tbody>

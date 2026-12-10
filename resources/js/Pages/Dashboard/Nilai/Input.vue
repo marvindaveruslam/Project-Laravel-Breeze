@@ -4,10 +4,6 @@ import { Head, Link, router, useForm } from "@inertiajs/vue3";
 import DashboardLayout from "@/Layouts/DashboardLayout.vue";
 import Swal from "sweetalert2";
 
-/**
- * Input nilai per kelas, mata pelajaran, dan cawu.
- * Setiap cawu punya nilai harian dan nilai ujian.
- */
 const props = defineProps({
     penugasan: { type: Array, default: () => [] },
     tahunAjarans: { type: Array, default: () => [] },
@@ -32,16 +28,26 @@ const CAWU = [1, 2, 3];
 const pilih = reactive({ ...props.pilihan });
 watch(() => props.pilihan, (p) => Object.assign(pilih, p), { deep: true });
 
-const mapelOptions = computed(() => props.penugasan.find((p) => p.kelas_id === pilih.kelas_id)?.mapels ?? []);
+// Mengambil daftar mapel berdasarkan kelas yang dipilih. mapels sekarang berisi array of objects.
+const mapelOptions = computed(() => {
+    const kelas = props.penugasan.find((p) => p.kelas_id === pilih.kelas_id);
+    return kelas ? kelas.mapels : [];
+});
 
 const muat = (extra = {}) => {
     router.get(
         route("dashboard.nilai"),
-        { kelas_id: pilih.kelas_id, mapel: pilih.mapel, cawu: pilih.cawu, tahun_ajaran_id: pilih.tahun_ajaran_id, ...extra },
+        { 
+            kelas_id: pilih.kelas_id, 
+            mata_pelajaran_id: pilih.mata_pelajaran_id, // Gunakan ID
+            cawu: pilih.cawu, 
+            tahun_ajaran_id: pilih.tahun_ajaran_id, 
+            ...extra 
+        },
         { preserveScroll: true, preserveState: false }
     );
 };
-const gantiKelas = () => muat({ mapel: undefined });
+const gantiKelas = () => muat({ mata_pelajaran_id: undefined });
 const gantiCawu = (c) => { pilih.cawu = c; muat(); };
 
 // ----- form nilai -----
@@ -62,7 +68,7 @@ const simpan = () => {
     form
         .transform((d) => ({
             kelas_id: pilih.kelas_id,
-            mapel: pilih.mapel,
+            mata_pelajaran_id: pilih.mata_pelajaran_id, // Kirim ID ke Controller
             cawu: pilih.cawu,
             tahun_ajaran_id: pilih.tahun_ajaran_id,
             nilai: d.nilai.map(({ santri_id, nilai_harian, nilai_ujian }) => ({ santri_id, nilai_harian, nilai_ujian })),
@@ -73,6 +79,12 @@ const simpan = () => {
 const statusLabel = (s) => (s === "terkirim" ? "Terkirim" : s === "draft" ? "Belum dikirim" : "-");
 const statusClass = (s) =>
     s === "terkirim" ? "bg-green-100 text-green-700" : s === "draft" ? "bg-yellow-100 text-yellow-700" : "bg-gray-100 text-gray-500";
+
+// Helper untuk menampilkan nama mapel di header tabel
+const namaMapelTerpilih = computed(() => {
+    const mapel = mapelOptions.value.find(m => m.id == pilih.mata_pelajaran_id);
+    return mapel ? mapel.nama : '-';
+});
 </script>
 
 <template>
@@ -95,8 +107,9 @@ const statusClass = (s) =>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Mata Pelajaran</label>
-                        <select v-model="pilih.mapel" @change="muat()" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
-                            <option v-for="m in mapelOptions" :key="m" :value="m">{{ m }}</option>
+                        <!-- DROPDOWN MAPEL: value pakai ID, tampilan pakai nama -->
+                        <select v-model="pilih.mata_pelajaran_id" @change="muat()" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
+                            <option v-for="m in mapelOptions" :key="m.id" :value="m.id">{{ m.nama }}</option>
                         </select>
                     </div>
                     <div>
@@ -125,7 +138,8 @@ const statusClass = (s) =>
             <div class="bg-white rounded-lg shadow-sm border border-gray-200">
                 <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 rounded-t-lg flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-sm font-bold text-gray-900">{{ pilih.mapel }} · Cawu {{ pilih.cawu }}</h3>
+                        <!-- Tampilkan Nama Mapel dari ID -->
+                        <h3 class="text-sm font-bold text-gray-900">{{ namaMapelTerpilih }} · Cawu {{ pilih.cawu }}</h3>
                         <p class="text-xs text-gray-500">{{ terisi }} dari {{ form.nilai.length }} santri sudah terisi</p>
                     </div>
                     <Link :href="route('dashboard.nilai.kirim', { tahun_ajaran_id: pilih.tahun_ajaran_id })" class="text-sm text-blue-600 hover:underline">

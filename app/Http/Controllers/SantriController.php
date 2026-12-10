@@ -9,6 +9,7 @@ use App\Models\Kelas;
 use App\Models\Nilai;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
+use App\Models\MataPelajaran; // Tambahan
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -42,10 +43,6 @@ class SantriController extends Controller
         ]);
     }
 
-    /**
-     * Menyimpan santri baru.
-     * Hanya NIS, nama, dan jenis kelamin yang wajib (sama dengan form di halaman).
-     */
     public function store(Request $request)
     {
         $validated = $request->validate($this->aturan());
@@ -74,7 +71,7 @@ class SantriController extends Controller
         $validated = $request->validate($this->aturan($santri->id));
 
         if (empty($validated['status'])) {
-            unset($validated['status']); // jangan menimpa status lama dengan kosong
+            unset($validated['status']);
         }
 
         $santri->update($validated);
@@ -93,9 +90,6 @@ class SantriController extends Controller
             ->with('success', 'Data santri berhasil dihapus.');
     }
 
-    /**
-     * Import Excel data santri (kelas & tahun ajaran ikut diproses).
-     */
     public function import(Request $request)
     {
         $request->validate([
@@ -121,17 +115,11 @@ class SantriController extends Controller
             ->with('warning', $l['gagal']);
     }
 
-    /**
-     * Unduh template Excel import santri.
-     */
     public function template()
     {
         return Excel::download(new SantriTemplateExport(), 'template-import-santri.xlsx');
     }
 
-    /**
-     * Tambah tahun ajaran baru dari halaman Data Santri.
-     */
     public function storeTahunAjaran(Request $request)
     {
         $validated = $request->validate([
@@ -153,19 +141,8 @@ class SantriController extends Controller
         return back()->with('success', 'Tahun ajaran berhasil ditambahkan.');
     }
 
-    // ==================================================================
-    // HALAMAN DATA SANTRI UNTUK SEMUA PERAN
-    // (fitur yang dulu ada di "Data Siswa" dipindahkan ke sini)
-    // ==================================================================
-
-    /** Jumlah baris per halaman pada daftar santri versi guru/wali kelas. */
     private const PER_PAGE = 10;
 
-    /**
-     * /dashboard/santri
-     * - Admin/operator : halaman kelola data santri (CRUD, import Excel, tahun ajaran).
-     * - Wali kelas/guru: daftar santri di kelas yang diwalikan / diajar (cari, halaman, statistik).
-     */
     public function halaman(Request $request)
     {
         $user = $request->user();
@@ -220,9 +197,6 @@ class SantriController extends Controller
         ]);
     }
 
-    /**
-     * /dashboard/santri/{santri} — detail lengkap: biodata, nilai per cawu, kehadiran.
-     */
     public function show(Request $request, Santri $santri)
     {
         Gate::authorize('viewDetail', $santri);
@@ -230,24 +204,30 @@ class SantriController extends Controller
         $santri->load(['kelas.walikelas:id,nama', 'tahunAjaran']);
         $user = $request->user();
 
-        // Nilai (hanya yang sudah dikirim guru) untuk tahun ajaran terpilih
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get(['id', 'nama', 'is_aktif']);
         $tahunId = (int) $request->query('tahun_ajaran_id')
             ?: ($tahunAjarans->firstWhere('is_aktif', true)?->id ?? $tahunAjarans->first()?->id);
 
         $nilai = [];
-        foreach (Nilai::where('santri_id', $santri->id)
+        // PERBAIKAN: Menggunakan mata_pelajaran_id dan eager load relasinya
+        $dataNilai = Nilai::with('mataPelajaran')
+            ->where('santri_id', $santri->id)
             ->where('tahun_ajaran_id', $tahunId)
             ->where('status', Nilai::TERKIRIM)
-            ->orderBy('mapel')->get() as $n) {
-            $nilai[$n->mapel][$n->cawu] = [
+            ->orderBy('mata_pelajaran_id') // <--- Ganti mapel ke ID
+            ->get();
+
+        foreach ($dataNilai as $n) {
+            // Gunakan nama mapel dari relasi, fallback ke ID jika relasi kosong
+            $namaMapel = $n->mataPelajaran ? $n->mataPelajaran->nama_mapel : $n->mata_pelajaran_id;
+            
+            $nilai[$namaMapel][$n->cawu] = [
                 'harian' => $n->nilai_harian,
                 'ujian'  => $n->nilai_ujian,
                 'akhir'  => $n->nilai_akhir,
             ];
         }
 
-        // Kehadiran
         $hitung = $santri->kehadirans()
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
@@ -290,7 +270,6 @@ class SantriController extends Controller
         ]);
     }
 
-    /** Ubah biodata dari halaman detail. NIS, kelas, dan status hanya boleh diubah admin/operator. */
     public function updateBiodata(Request $request, Santri $santri)
     {
         Gate::authorize('viewDetail', $santri);
