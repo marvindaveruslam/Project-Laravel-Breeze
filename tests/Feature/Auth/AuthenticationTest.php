@@ -27,7 +27,27 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('role.select', absolute: false));
+    }
+
+    public function test_user_can_select_a_role_they_have(): void
+    {
+        $user = User::factory()->create(['role' => 'guru']);
+
+        $response = $this->actingAs($user)->post('/role', ['role' => 'guru']);
+
+        $response->assertRedirect(route('dashboard.nilai', absolute: false));
+        $this->assertSame('guru', session('active_role'));
+    }
+
+    public function test_user_cannot_select_a_role_they_do_not_have(): void
+    {
+        $user = User::factory()->create(['role' => 'guru']);
+
+        $response = $this->actingAs($user)->post('/role', ['role' => 'admin']);
+
+        $response->assertSessionHasErrors('role');
+        $this->assertNull(session('active_role'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

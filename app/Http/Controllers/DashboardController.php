@@ -5,9 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Santri;
 use App\Models\Kelas;
 use App\Models\Guru;
-use App\Models\MataPelajaran;
-use App\Models\KelasSantri;
-use App\Models\Kelasguru;
+use App\Models\Mapel;
 use App\Models\Absensi;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,7 +36,7 @@ class DashboardController extends Controller
         $totalKelas = $kelas->count();
 
         // Data Mata Pelajaran
-        $mataPelajarans = MataPelajaran::latest()->get();
+        $mataPelajarans = Mapel::latest()->get();
         $totalMataPelajaran = $mataPelajarans->count();
 
         // data kelas santri
@@ -208,11 +206,23 @@ class DashboardController extends Controller
      */
     public function mataPelajaran(Request $request): Response
     {
-        $mataPelajarans = MataPelajaran::latest()->get();
+        $mapels = Mapel::orderBy('nama')->get(['id', 'nama']);
 
         return Inertia::render('Dashboard/MataPelajaran/Index', [
-            'mataPelajarans' => $mataPelajarans,
+            'mapels' => $mapels,
         ]);
+    }
+
+    public function storeMapel(Request $request)
+    {
+        $request->merge(['nama' => trim((string) $request->input('nama'))]);
+        $data = $request->validate([
+            'nama' => 'required|string|max:255|unique:mapels,nama',
+        ]);
+
+        Mapel::create($data);
+
+        return redirect()->route('dashboard.mata-pelajaran')->with('success', 'Mata pelajaran berhasil ditambahkan.');
     }
 
     /**

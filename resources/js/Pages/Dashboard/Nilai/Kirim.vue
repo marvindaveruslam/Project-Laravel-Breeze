@@ -63,7 +63,7 @@ const kirim = async (d) => {
 
     router.post(
         route("dashboard.nilai.kirim.store"),
-        { kelas_id: d.kelas_id, mapel: d.mapel, cawu: d.cawu, tahun_ajaran_id: tahun.value },
+        { kelas_mapel_id: d.kelas_mapel_id },
         { preserveScroll: true }
     );
 };
@@ -108,7 +108,7 @@ const kirim = async (d) => {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="d in k.baris" :key="`${d.mapel}-${d.cawu}`" class="border-b">
+                        <tr v-for="d in k.baris" :key="d.kelas_mapel_id" class="border-b">
                             <td class="px-3 py-2 font-medium text-gray-900">{{ d.mapel }}</td>
                             <td class="px-3 py-2 text-center">{{ d.cawu }}</td>
                             <td class="px-3 py-2 text-center">{{ d.harian_terisi }}/{{ d.total_santri }}</td>
@@ -119,7 +119,7 @@ const kirim = async (d) => {
                             <td class="px-3 py-2 text-xs text-gray-500">{{ tgl(d.dikirim_at) }}</td>
                             <td class="px-3 py-2 text-right whitespace-nowrap">
                                 <Link
-                                    :href="route('dashboard.nilai', { kelas_id: d.kelas_id, mapel: d.mapel, cawu: d.cawu, tahun_ajaran_id: tahun })"
+                                    :href="route('dashboard.nilai', { kelas_id: d.kelas_id, kelas_mapel_id: d.kelas_mapel_id, cawu: d.cawu, tahun_ajaran_id: tahun })"
                                     class="text-xs text-gray-500 hover:text-blue-600 mr-2"
                                 >Isi</Link>
                                 <button

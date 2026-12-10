@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Kelas;
+use App\Models\KelasCaturwulan;
+use App\Models\KelasMapel;
+use App\Models\KelasSantri;
 use App\Models\Nilai;
-use App\Models\Santri;
 use App\Models\TahunAjaran;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 /**
@@ -27,43 +27,42 @@ class NilaiController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $penugasan = $this->penugasan($user);
-
         [$tahunAjarans, $tahunId] = $this->tahunAjaran($request);
 
         $kelasId = (int) $request->query('kelas_id');
-        $mapel   = trim((string) $request->query('mapel', ''));
+        $kelasMapelId = (int) $request->query('kelas_mapel_id');
         $cawu    = (int) $request->query('cawu', 1);
         $cawu    = in_array($cawu, Nilai::CAWU, true) ? $cawu : 1;
+        $penugasan = $this->penugasan($user, false, $tahunId, $cawu);
 
-        // Pilihan awal: penugasan pertama
         $pilih = collect($penugasan)->firstWhere('kelas_id', $kelasId) ?? ($penugasan[0] ?? null);
         $kelasId = $pilih['kelas_id'] ?? null;
-        if ($pilih) {
-            // pakai penulisan mapel yang baku (huruf besar/kecil sesuai jadwal kelas)
-            $baku = collect($pilih['mapels'])->first(fn ($m) => mb_strtolower($m) === mb_strtolower($mapel));
-            $mapel = $baku ?? ($pilih['mapels'][0] ?? '');
-        }
+        $kelasMapel = $pilih
+            ? collect($pilih['mapels'])->firstWhere('id', $kelasMapelId) ?? ($pilih['mapels'][0] ?? null)
+            : null;
+        $kelasMapelId = $kelasMapel['id'] ?? null;
 
         $santris = [];
-        if ($kelasId && $mapel !== '' && $user->bolehMenilai($kelasId, $mapel)) {
-            $nilai = Nilai::where('kelas_id', $kelasId)
-                ->where('tahun_ajaran_id', $tahunId)
-                ->where('cawu', $cawu)
-                ->where('mapel', $mapel)
+        if ($pilih && $kelasMapel && $user->bolehMenilaiKelasMapel(
+            KelasMapel::with('kelasCaturwulan')->findOrFail($kelasMapelId),
+            (string) $request->session()->get('active_role')
+        )) {
+            $nilai = Nilai::where('kelas_mapel_id', $kelasMapelId)
                 ->get()
                 ->keyBy('santri_id');
 
-            $santris = Santri::where('kelas_id', $kelasId)
-                ->orderBy('nama')
-                ->get(['id', 'nis', 'nama'])
-                ->map(fn ($s) => [
-                    'id'           => $s->id,
-                    'nis'          => $s->nis,
-                    'nama'         => $s->nama,
-                    'nilai_harian' => $nilai[$s->id]->nilai_harian ?? null,
-                    'nilai_ujian'  => $nilai[$s->id]->nilai_ujian ?? null,
-                    'status'       => $nilai[$s->id]->status ?? null,
+            $santris = KelasSantri::with('santri:id,nis,nama')
+                ->where('kelas_caturwulan_id', $pilih['kelas_caturwulan_id'])
+                ->get()
+                ->sortBy(fn ($row) => $row->santri?->nama)
+                ->map(fn ($row) => [
+                    'id'             => $row->santri_id,
+                    'kelas_santri_id' => $row->id,
+                    'nis'            => $row->santri?->nis,
+                    'nama'           => $row->santri?->nama,
+                    'nilai_harian'   => $nilai[$row->santri_id]->nilai_harian ?? null,
+                    'nilai_ujian'    => $nilai[$row->santri_id]->nilai_ujian ?? null,
+                    'status'         => $nilai[$row->santri_id]->status ?? null,
                 ])->values();
         }
 
@@ -72,7 +71,8 @@ class NilaiController extends Controller
             'tahunAjarans'  => $tahunAjarans,
             'pilihan'       => [
                 'kelas_id'        => $kelasId,
-                'mapel'           => $mapel,
+                'kelas_caturwulan_id' => $pilih['kelas_caturwulan_id'] ?? null,
+                'kelas_mapel_id'  => $kelasMapelId,
                 'cawu'            => $cawu,
                 'tahun_ajaran_id' => $tahunId,
             ],
@@ -83,10 +83,7 @@ class NilaiController extends Controller
     public function simpan(Request $request)
     {
         $data = $request->validate([
-            'kelas_id'                  => 'required|exists:kelas,id',
-            'mapel'                     => 'required|string|max:255',
-            'cawu'                      => ['required', Rule::in(Nilai::CAWU)],
-            'tahun_ajaran_id'           => 'required|exists:tahun_ajarans,id',
+            'kelas_mapel_id'            => 'required|exists:kelas_mapel,id',
             'nilai'                     => 'required|array|min:1',
             'nilai.*.santri_id'         => 'required|integer',
             'nilai.*.nilai_harian'      => 'nullable|integer|min:0|max:100',
@@ -94,30 +91,30 @@ class NilaiController extends Controller
         ]);
 
         $user = $request->user();
-        abort_unless($user->bolehMenilai((int) $data['kelas_id'], $data['mapel']), 403, 'Anda tidak mengampu mata pelajaran ini di kelas tersebut.');
+        $activeRole = $request->session()->get('active_role');
+        $kelasMapel = KelasMapel::with(['mapel', 'kelasCaturwulan.caturwulan'])->findOrFail($data['kelas_mapel_id']);
+        abort_unless($user->bolehMenilaiKelasMapel($kelasMapel, (string) $activeRole), 403, 'Anda tidak mengampu mata pelajaran ini pada periode tersebut.');
 
-        $mengelola = $user->isAdminLike() || in_array((int) $data['kelas_id'], $user->walikelasKelasIds(), true);
+        $term = $kelasMapel->kelasCaturwulan;
+        $caturwulan = $term->caturwulan;
         $guruId    = $user->guru()->value('id');
-        $mapel     = trim($data['mapel']);
+        $waliKelasIni = $activeRole === User::ROLE_WALIKELAS && (int) $term->walikelas_id === (int) $guruId;
+        $mengelola = in_array($activeRole, [User::ROLE_ADMIN, User::ROLE_OPERATOR], true) || $waliKelasIni;
+        $namaMapel = trim($kelasMapel->mapel->nama);
+        $rosterIds = KelasSantri::where('kelas_caturwulan_id', $term->id)->pluck('id', 'santri_id')->all();
 
-        $idSantri = Santri::where('kelas_id', $data['kelas_id'])->pluck('id')->all();
-
-        DB::transaction(function () use ($data, $user, $mengelola, $guruId, $mapel, $idSantri) {
+        DB::transaction(function () use ($data, $mengelola, $guruId, $namaMapel, $term, $caturwulan, $kelasMapel, $rosterIds) {
             foreach ($data['nilai'] as $baris) {
                 $santriId = (int) $baris['santri_id'];
-                if (! in_array($santriId, $idSantri, true)) {
-                    continue; // bukan santri di kelas ini
+                $kelasSantriId = $rosterIds[$santriId] ?? null;
+                if (! $kelasSantriId) {
+                    continue;
                 }
 
                 $harian = $this->angka($baris['nilai_harian'] ?? null);
                 $ujian  = $this->angka($baris['nilai_ujian'] ?? null);
 
-                $kunci = [
-                    'santri_id'       => $santriId,
-                    'tahun_ajaran_id' => $data['tahun_ajaran_id'],
-                    'cawu'            => $data['cawu'],
-                    'mapel'           => $mapel,
-                ];
+                $kunci = ['kelas_santri_id' => $kelasSantriId, 'kelas_mapel_id' => $kelasMapel->id];
                 $ada = Nilai::where($kunci)->first();
 
                 if ($harian === null && $ujian === null) {
@@ -130,7 +127,11 @@ class NilaiController extends Controller
                 }
 
                 Nilai::updateOrCreate($kunci, [
-                    'kelas_id'     => $data['kelas_id'],
+                    'santri_id'    => $santriId,
+                    'kelas_id'     => $term->kelas_id,
+                    'tahun_ajaran_id' => $caturwulan->tahun_ajaran_id,
+                    'cawu'         => $caturwulan->nomor,
+                    'mapel'        => $namaMapel,
                     'guru_id'      => $guruId ?: ($ada?->guru_id),
                     'nilai_harian' => $harian,
                     'nilai_ujian'  => $ujian,
@@ -155,32 +156,27 @@ class NilaiController extends Controller
         [$tahunAjarans, $tahunId] = $this->tahunAjaran($request);
 
         $daftar = [];
-        foreach ($this->penugasan($user, true) as $p) {
-            $jumlahSantri = Santri::where('kelas_id', $p['kelas_id'])->count();
-            $kelas = Kelas::with('walikelas:id,nama')->find($p['kelas_id']);
+        foreach ($this->penugasan($user, true, $tahunId) as $p) {
+            $jumlahSantri = KelasSantri::where('kelas_caturwulan_id', $p['kelas_caturwulan_id'])->count();
 
             foreach ($p['mapels'] as $mapel) {
-                foreach (Nilai::CAWU as $cawu) {
-                    $rows = Nilai::where('kelas_id', $p['kelas_id'])
-                        ->where('tahun_ajaran_id', $tahunId)
-                        ->where('cawu', $cawu)
-                        ->where('mapel', $mapel)
-                        ->get(['nilai_harian', 'nilai_ujian', 'status', 'dikirim_at']);
+                $rows = Nilai::where('kelas_mapel_id', $mapel['id'])
+                    ->get(['nilai_harian', 'nilai_ujian', 'status', 'dikirim_at']);
 
-                    $daftar[] = [
-                        'kelas_id'     => $p['kelas_id'],
-                        'kelas'        => $p['nama_kelas'],
-                        'walikelas'    => $kelas?->walikelas?->nama,
-                        'mapel'        => $mapel,
-                        'cawu'         => $cawu,
-                        'total_santri' => $jumlahSantri,
-                        'harian_terisi' => $rows->whereNotNull('nilai_harian')->count(),
-                        'ujian_terisi'  => $rows->whereNotNull('nilai_ujian')->count(),
-                        'draft'        => $rows->where('status', Nilai::DRAFT)->count(),
-                        'terkirim'     => $rows->where('status', Nilai::TERKIRIM)->count(),
-                        'dikirim_at'   => $rows->whereNotNull('dikirim_at')->max('dikirim_at')?->toIso8601String(),
-                    ];
-                }
+                $daftar[] = [
+                    'kelas_id'        => $p['kelas_id'],
+                    'kelas_mapel_id'  => $mapel['id'],
+                    'kelas'           => $p['nama_kelas'],
+                    'walikelas'       => $p['walikelas'],
+                    'mapel'           => $mapel['nama'],
+                    'cawu'            => $p['cawu'],
+                    'total_santri'    => $jumlahSantri,
+                    'harian_terisi'   => $rows->whereNotNull('nilai_harian')->count(),
+                    'ujian_terisi'    => $rows->whereNotNull('nilai_ujian')->count(),
+                    'draft'           => $rows->where('status', Nilai::DRAFT)->count(),
+                    'terkirim'        => $rows->where('status', Nilai::TERKIRIM)->count(),
+                    'dikirim_at'      => $rows->whereNotNull('dikirim_at')->max('dikirim_at')?->toIso8601String(),
+                ];
             }
         }
 
@@ -194,19 +190,14 @@ class NilaiController extends Controller
     public function kirim(Request $request)
     {
         $data = $request->validate([
-            'kelas_id'        => 'required|exists:kelas,id',
-            'mapel'           => 'required|string|max:255',
-            'cawu'            => ['required', Rule::in(Nilai::CAWU)],
-            'tahun_ajaran_id' => 'required|exists:tahun_ajarans,id',
+            'kelas_mapel_id' => 'required|exists:kelas_mapel,id',
         ]);
 
         $user = $request->user();
-        abort_unless($user->bolehMenilai((int) $data['kelas_id'], $data['mapel']), 403, 'Anda tidak mengampu mata pelajaran ini di kelas tersebut.');
+        $kelasMapel = KelasMapel::with(['mapel', 'kelasCaturwulan.caturwulan'])->findOrFail($data['kelas_mapel_id']);
+        abort_unless($user->bolehMenilaiKelasMapel($kelasMapel, (string) $request->session()->get('active_role')), 403, 'Anda tidak mengampu mata pelajaran ini pada periode tersebut.');
 
-        $baris = Nilai::where('kelas_id', $data['kelas_id'])
-            ->where('tahun_ajaran_id', $data['tahun_ajaran_id'])
-            ->where('cawu', $data['cawu'])
-            ->where('mapel', $data['mapel']);
+        $baris = Nilai::where('kelas_mapel_id', $kelasMapel->id);
 
         if (! (clone $baris)->exists()) {
             return back()->with('error', 'Belum ada nilai yang diinput untuk dikirim.');
@@ -223,7 +214,7 @@ class NilaiController extends Controller
         return back()->with(
             'success',
             $jumlah > 0
-                ? "Nilai {$data['mapel']} Cawu {$data['cawu']} ({$jumlah} santri) berhasil dikirim ke wali kelas."
+                ? "Nilai {$kelasMapel->mapel->nama} Cawu {$kelasMapel->kelasCaturwulan->caturwulan->nomor} ({$jumlah} santri) berhasil dikirim ke wali kelas."
                 : 'Semua nilai sudah terkirim; tidak ada perubahan baru.'
         );
     }
@@ -238,24 +229,66 @@ class NilaiController extends Controller
      *
      * $hanyaDiajar = true : hanya penugasan mengajar milik user sendiri (untuk halaman kirim nilai).
      *
-     * @return list<array{kelas_id:int, nama_kelas:string, mapels:list<string>}>
+     * @return list<array<string, mixed>>
      */
-    private function penugasan(User $user, bool $hanyaDiajar = false): array
+    private function penugasan(User $user, bool $hanyaDiajar = false, ?int $tahunId = null, ?int $cawu = null): array
     {
-        $kelasIds = $user->isAdminLike() && ! $hanyaDiajar
-            ? Kelas::pluck('id')->map(fn ($v) => (int) $v)->all()
-            : array_values(array_unique(array_merge(
-                $hanyaDiajar ? [] : $user->walikelasKelasIds(),
-                $user->teachingKelasIds()
-            )));
+        $activeRole = request()->session()->get('active_role', $user->role);
+        $adminLike = in_array($activeRole, [User::ROLE_ADMIN, User::ROLE_OPERATOR], true);
+        $guruId = $user->guru()->value('id');
+
+        $terms = KelasCaturwulan::with([
+            'kelas:id,nama_kelas,tingkat',
+            'caturwulan:id,tahun_ajaran_id,nomor',
+            'walikelas:id,nama',
+            'mapels.mapel:id,nama',
+            'mapels.guruAssignments.guru:id,user_id,nama',
+        ])
+            ->when($tahunId, fn ($query) => $query->whereHas(
+                'caturwulan', fn ($period) => $period->where('tahun_ajaran_id', $tahunId)
+            ))
+            ->when($cawu, fn ($query) => $query->whereHas(
+                'caturwulan', fn ($period) => $period->where('nomor', $cawu)
+            ))
+            ->when(! ($adminLike && ! $hanyaDiajar), function ($query) use ($activeRole, $guruId, $user) {
+                $query->where(function ($scope) use ($activeRole, $guruId, $user) {
+                    if ($activeRole === User::ROLE_WALIKELAS && $guruId) {
+                        $scope->where('walikelas_id', $guruId);
+                    }
+
+                    $scope->orWhereHas('mapels.guruAssignments.guru', fn ($guru) => $guru->where('user_id', $user->id));
+                });
+            })
+            ->orderBy('kelas_id')
+            ->orderBy('caturwulan_id')
+            ->get();
 
         $hasil = [];
-        foreach (Kelas::whereIn('id', $kelasIds)->orderBy('tingkat')->orderBy('nama_kelas')->get() as $k) {
-            $semua = $user->isAdminLike() || (! $hanyaDiajar && in_array($k->id, $user->walikelasKelasIds(), true));
-            $mapels = $semua ? $k->daftarMapel() : $user->mapelDiKelas($k->id);
+        foreach ($terms as $term) {
+            $semua = ($adminLike && ! $hanyaDiajar)
+                || (! $hanyaDiajar && $activeRole === User::ROLE_WALIKELAS && (int) $term->walikelas_id === (int) $guruId);
+            $mapels = $term->mapels
+                ->filter(fn (KelasMapel $kelasMapel) => $semua || $kelasMapel->guruAssignments->contains(
+                    fn ($assignment) => (int) $assignment->guru?->user_id === (int) $user->id
+                ))
+                ->map(fn (KelasMapel $kelasMapel) => [
+                    'id' => $kelasMapel->id,
+                    'mapel_id' => $kelasMapel->mapel_id,
+                    'nama' => $kelasMapel->mapel?->nama,
+                ])
+                ->values()
+                ->all();
 
             if ($mapels) {
-                $hasil[] = ['kelas_id' => $k->id, 'nama_kelas' => $k->nama_kelas, 'mapels' => array_values($mapels)];
+                $hasil[] = [
+                    'kelas_caturwulan_id' => $term->id,
+                    'kelas_id' => $term->kelas_id,
+                    'nama_kelas' => $term->kelas?->nama_kelas,
+                    'walikelas' => $term->walikelas?->nama,
+                    'tahun_ajaran_id' => $term->caturwulan?->tahun_ajaran_id,
+                    'cawu' => $term->caturwulan?->nomor,
+                    'mapels' => $mapels,
+                ];
             }
         }
 

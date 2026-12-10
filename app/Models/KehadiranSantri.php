@@ -10,7 +10,7 @@ class KehadiranSantri extends Model
 
     public const STATUSES = ['hadir', 'izin', 'sakit', 'alpa'];
 
-    protected $fillable = ['santri_id', 'tanggal', 'status', 'keterangan'];
+    protected $fillable = ['santri_id', 'mapel_id', 'tanggal', 'status', 'keterangan'];
 
     protected $casts = [
         'tanggal' => 'date:Y-m-d',
@@ -19,5 +19,10 @@ class KehadiranSantri extends Model
     public function santri()
     {
         return $this->belongsTo(Santri::class);
+    }
+
+    public function mapel()
+    {
+        return $this->belongsTo(Mapel::class);
     }
 }

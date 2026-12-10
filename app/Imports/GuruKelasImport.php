@@ -45,12 +45,13 @@ class GuruKelasImport implements ToModel, WithHeadingRow
         // 4. Masukkan ke tabel pivot kelas_guru (Jadwal)
         $existingPivot = $kelas->gurus()
             ->where('guru_id', $guru->id)
-            ->wherePivot('mata_pelajaran', $mapel)
+            ->wherePivot('mata_pelajaran_id', $masterMapel->id)
             ->wherePivot('hari', $row['hari'])
             ->first();
 
         if (!$existingPivot) {
             $kelas->gurus()->attach($guru->id, [
+                'mata_pelajaran_id' => $masterMapel->id,
                 'mata_pelajaran' => $mapel,
                 'hari'           => $row['hari'] ?? '-',
                 'jam_mulai'      => $row['jam_mulai'] ?? '00:00',

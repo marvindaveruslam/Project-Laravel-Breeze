@@ -14,6 +14,7 @@ defineProps({
 // Ambil data user dari Inertia
 const page = usePage();
 const user = computed(() => page.props.auth.user || {});
+const activeRole = computed(() => page.props.auth.active_role || user.value.role);
 
 // Ambil URL saat ini untuk menentukan menu aktif
 const currentUrl = computed(() => page.url);
@@ -40,6 +41,8 @@ const headerTitle = computed(() => {
         return 'Data Santri';
     } else if (url === '/dashboard/guru' || url.startsWith('/dashboard/guru/')) {
         return 'Data Guru';
+    } else if (url.startsWith('/dashboard/mata-pelajaran')) {
+        return 'Data Mata Pelajaran';
     } else if (url.startsWith('/dashboard/nilai/kirim')) {
         return 'Kirim Nilai ke Wali Kelas';
     } else if (url.startsWith('/dashboard/nilai')) {
@@ -84,13 +87,13 @@ const getLogoName = () => {
 
 // Ambil role/title user
 // Admin & operator melihat semua menu; walikelas/guru hanya modul santri & nilai
-const isAdminLike = computed(() => ['admin', 'operator'].includes(user.value.role));
-const isWalikelas = computed(() => user.value.role === 'walikelas' || user.value.is_walikelas === true);
-const isGuruPengajar = computed(() => ['walikelas', 'guru'].includes(user.value.role));
+const isAdminLike = computed(() => ['admin', 'operator'].includes(activeRole.value));
+const isWalikelas = computed(() => activeRole.value === 'walikelas');
+const isGuruPengajar = computed(() => ['walikelas', 'guru'].includes(activeRole.value));
 
 const getRole = () => {
     const labels = { walikelas: 'Walikelas', guru: 'Guru Mapel', admin: 'Admin', operator: 'Operator' };
-    return labels[user.value.role] || user.value.role || 'PIMPINAN';
+    return labels[activeRole.value] || activeRole.value || 'PIMPINAN';
 };
 
 // FUNGSI LOGOUT
@@ -187,6 +190,14 @@ watch(() => page.url, closeSidebar);
                             </svg>
                             Data Guru
                         </Link>
+                        <Link v-if="isAdminLike" :href="route('dashboard.mata-pelajaran')"
+                              class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
+                              :class="isActive('/dashboard/mata-pelajaran') ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'">
+                            <svg class="h-5 w-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18s-3.332.477-4.5 1.253" />
+                            </svg>
+                            Data Mata Pelajaran
+                        </Link>
                         
                         <Link :href="route('dashboard.nilai')"
                               class="flex items-center px-3 py-2 text-sm rounded-lg transition-colors"
@@ -225,8 +236,14 @@ watch(() => page.url, closeSidebar);
                 </div>
             </div>
 
-            <!-- LOGOUT -->
+            <!-- Ganti role dan logout -->
             <div class="p-4 border-t border-gray-200">
+                <Link
+                    :href="route('role.select')"
+                    class="mb-2 flex items-center w-full px-3 py-2 text-sm text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
+                >
+                    Ganti Peran
+                </Link>
                 <button 
                     @click="handleLogout"
                     class="flex items-center w-full px-3 py-2 text-sm text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"

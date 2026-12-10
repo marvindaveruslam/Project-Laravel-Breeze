@@ -39,7 +39,7 @@ const muat = (extra = {}) => {
         route("dashboard.nilai"),
         { 
             kelas_id: pilih.kelas_id, 
-            mata_pelajaran_id: pilih.mata_pelajaran_id, // Gunakan ID
+            kelas_mapel_id: pilih.kelas_mapel_id,
             cawu: pilih.cawu, 
             tahun_ajaran_id: pilih.tahun_ajaran_id, 
             ...extra 
@@ -47,7 +47,7 @@ const muat = (extra = {}) => {
         { preserveScroll: true, preserveState: false }
     );
 };
-const gantiKelas = () => muat({ mata_pelajaran_id: undefined });
+const gantiKelas = () => muat({ kelas_mapel_id: undefined });
 const gantiCawu = (c) => { pilih.cawu = c; muat(); };
 
 // ----- form nilai -----
@@ -67,10 +67,7 @@ const terisi = computed(() => form.nilai.filter((r) => num(r.nilai_harian) !== n
 const simpan = () => {
     form
         .transform((d) => ({
-            kelas_id: pilih.kelas_id,
-            mata_pelajaran_id: pilih.mata_pelajaran_id, // Kirim ID ke Controller
-            cawu: pilih.cawu,
-            tahun_ajaran_id: pilih.tahun_ajaran_id,
+            kelas_mapel_id: pilih.kelas_mapel_id,
             nilai: d.nilai.map(({ santri_id, nilai_harian, nilai_ujian }) => ({ santri_id, nilai_harian, nilai_ujian })),
         }))
         .put(route("dashboard.nilai.simpan"), { preserveScroll: true });
@@ -82,7 +79,7 @@ const statusClass = (s) =>
 
 // Helper untuk menampilkan nama mapel di header tabel
 const namaMapelTerpilih = computed(() => {
-    const mapel = mapelOptions.value.find(m => m.id == pilih.mata_pelajaran_id);
+    const mapel = mapelOptions.value.find(m => m.id == pilih.kelas_mapel_id);
     return mapel ? mapel.nama : '-';
 });
 </script>
@@ -108,7 +105,7 @@ const namaMapelTerpilih = computed(() => {
                     <div>
                         <label class="block text-xs font-medium text-gray-600 mb-1">Mata Pelajaran</label>
                         <!-- DROPDOWN MAPEL: value pakai ID, tampilan pakai nama -->
-                        <select v-model="pilih.mata_pelajaran_id" @change="muat()" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
+                        <select v-model="pilih.kelas_mapel_id" @change="muat()" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
                             <option v-for="m in mapelOptions" :key="m.id" :value="m.id">{{ m.nama }}</option>
                         </select>
                     </div>

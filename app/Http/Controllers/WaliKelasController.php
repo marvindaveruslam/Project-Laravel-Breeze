@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kelas;
+use App\Models\KelasCaturwulan;
 use App\Models\Nilai;
-use App\Models\Santri;
 use App\Models\TahunAjaran;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -20,16 +21,22 @@ class WaliKelasController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-
-        $kelasOptions = $user->isAdminLike()
-            ? Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get(['id', 'nama_kelas'])
-            : Kelas::whereIn('id', $user->walikelasKelasIds())->orderBy('nama_kelas')->get(['id', 'nama_kelas']);
-
-        $kelas = $kelasOptions->firstWhere('id', (int) $request->query('kelas_id')) ?? $kelasOptions->first();
-
         $tahunAjarans = TahunAjaran::orderByDesc('nama')->get(['id', 'nama', 'is_aktif']);
         $tahunId = (int) $request->query('tahun_ajaran_id')
             ?: ($tahunAjarans->firstWhere('is_aktif', true)?->id ?? $tahunAjarans->first()?->id);
+        $guruId = $user->guru()->value('id');
+        $activeRole = (string) $request->session()->get('active_role', $user->role);
+        $adminLike = in_array($activeRole, [User::ROLE_ADMIN, User::ROLE_OPERATOR], true);
+
+        $kelasOptions = $adminLike
+            ? Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get(['id', 'nama_kelas'])
+            : ($guruId ? Kelas::whereIn('id', KelasCaturwulan::where('walikelas_id', $guruId)
+                ->whereHas('caturwulan', fn ($query) => $query->where('tahun_ajaran_id', $tahunId))
+                ->pluck('kelas_id')->unique())
+                ->orderBy('nama_kelas')->get(['id', 'nama_kelas'])
+                : Kelas::whereRaw('1 = 0')->get(['id', 'nama_kelas']));
+
+        $kelas = $kelasOptions->firstWhere('id', (int) $request->query('kelas_id')) ?? $kelasOptions->first();
 
         $dasar = [
             'kelasOptions'  => $kelasOptions,
@@ -43,83 +50,99 @@ class WaliKelasController extends Controller
             ]);
         }
 
-        $kelasModel = Kelas::with('walikelas:id,nama')->find($kelas->id);
-        $santris = Santri::where('kelas_id', $kelas->id)->orderBy('nama')
-            ->get(['id', 'nis', 'nama', 'jenis_kelamin']);
-        $jumlahSantri = $santris->count();
-
-        // Semua nilai kelas pada tahun ajaran ini
-        $semua = Nilai::where('kelas_id', $kelas->id)
-            ->where('tahun_ajaran_id', $tahunId)
+        $terms = KelasCaturwulan::with([
+            'caturwulan:id,tahun_ajaran_id,nomor',
+            'walikelas:id,nama',
+            'santriTerdaftar.santri:id,nis,nama,jenis_kelamin',
+            'mapels.mapel:id,nama',
+            'mapels.guruAssignments.guru:id,nama',
+            'mapels.nilais',
+        ])
+            ->where('kelas_id', $kelas->id)
+            ->whereHas('caturwulan', fn ($query) => $query->where('tahun_ajaran_id', $tahunId))
             ->get();
 
-        $terkirim = $semua->where('status', Nilai::TERKIRIM);
+        $santriById = [];
+        $mapelById = [];
+        $nilai = [];
 
-        // Daftar mapel = jadwal kelas + mapel yang sudah punya nilai
-        $namaMapel = collect($kelasModel->daftarMapel());
-        foreach ($semua->pluck('mapel')->unique() as $m) {
-            if (! $namaMapel->contains(fn ($x) => mb_strtolower($x) === mb_strtolower($m))) {
-                $namaMapel->push($m);
+        foreach ($terms as $term) {
+            $cawu = (int) $term->caturwulan->nomor;
+            $santriIds = $term->santriTerdaftar->pluck('santri_id')->map(fn ($id) => (int) $id)->all();
+
+            foreach ($term->santriTerdaftar as $roster) {
+                if ($roster->santri) {
+                    $santriById[$roster->santri_id] = [
+                        'id' => $roster->santri->id,
+                        'nis' => $roster->santri->nis,
+                        'nama' => $roster->santri->nama,
+                        'jenis_kelamin' => (int) $roster->santri->jenis_kelamin,
+                    ];
+                }
+            }
+
+            foreach ($term->mapels as $kelasMapel) {
+                $mapelId = (int) $kelasMapel->mapel_id;
+                $mapelById[$mapelId] ??= [
+                    'id' => $mapelId,
+                    'nama' => $kelasMapel->mapel?->nama,
+                    'guru' => [],
+                    'kelas_mapel' => [],
+                    'cawu' => [],
+                ];
+                $mapelById[$mapelId]['kelas_mapel'][$cawu] = $kelasMapel->id;
+                $mapelById[$mapelId]['guru'] = array_values(array_unique(array_merge(
+                    $mapelById[$mapelId]['guru'],
+                    $kelasMapel->guruAssignments->pluck('guru.nama')->filter()->all()
+                )));
+
+                $rows = $kelasMapel->nilais->whereIn('santri_id', $santriIds);
+                $terkirim = $rows->where('status', Nilai::TERKIRIM);
+                $harian = $terkirim->whereNotNull('nilai_harian')->count();
+                $ujian = $terkirim->whereNotNull('nilai_ujian')->count();
+                $mapelById[$mapelId]['cawu'][$cawu] = [
+                    'harian' => $harian,
+                    'ujian' => $ujian,
+                    'draft' => $rows->where('status', Nilai::DRAFT)->count(),
+                    'lengkap' => count($santriIds) > 0 && $harian >= count($santriIds) && $ujian >= count($santriIds),
+                    'dikirim_at' => $terkirim->whereNotNull('dikirim_at')->max('dikirim_at')?->toIso8601String(),
+                ];
+
+                foreach ($terkirim as $row) {
+                    $nilai[$row->santri_id][$mapelId][$cawu] = [
+                        'harian' => $row->nilai_harian,
+                        'ujian' => $row->nilai_ujian,
+                        'akhir' => $row->nilai_akhir,
+                    ];
+                }
             }
         }
 
-        // Guru pengampu tiap mapel
-        $guruPerMapel = \Illuminate\Support\Facades\DB::table('kelas_guru')
-            ->join('gurus', 'gurus.id', '=', 'kelas_guru.guru_id')
-            ->where('kelas_guru.kelas_id', $kelas->id)
-            ->whereNotNull('kelas_guru.mata_pelajaran')
-            ->get(['kelas_guru.mata_pelajaran as mapel', 'gurus.nama'])
-            ->groupBy(fn ($r) => mb_strtolower(trim($r->mapel)))
-            ->map(fn ($g) => $g->pluck('nama')->unique()->values()->all());
-
-        // Kelengkapan per mapel per cawu
-        $mapels = $namaMapel->values()->map(function ($m) use ($semua, $terkirim, $jumlahSantri, $guruPerMapel) {
-            $perCawu = [];
-            foreach (Nilai::CAWU as $c) {
-                $k = $terkirim->filter(fn ($n) => $n->cawu === $c && mb_strtolower($n->mapel) === mb_strtolower($m));
-                $draft = $semua->filter(fn ($n) => $n->cawu === $c && $n->status === Nilai::DRAFT && mb_strtolower($n->mapel) === mb_strtolower($m))->count();
-                $harian = $k->whereNotNull('nilai_harian')->count();
-                $ujian  = $k->whereNotNull('nilai_ujian')->count();
-
-                $perCawu[$c] = [
-                    'harian'     => $harian,
-                    'ujian'      => $ujian,
-                    'draft'      => $draft, // masih diedit guru, belum dikirim
-                    'lengkap'    => $jumlahSantri > 0 && $harian >= $jumlahSantri && $ujian >= $jumlahSantri,
-                    'dikirim_at' => $k->whereNotNull('dikirim_at')->max('dikirim_at')?->toIso8601String(),
+        $mapels = collect($mapelById)->map(function ($mapel) {
+            foreach (Nilai::CAWU as $cawu) {
+                $mapel['cawu'][$cawu] ??= [
+                    'harian' => 0,
+                    'ujian' => 0,
+                    'draft' => 0,
+                    'lengkap' => false,
+                    'dikirim_at' => null,
                 ];
             }
 
-            return [
-                'nama'  => $m,
-                'guru'  => $guruPerMapel[mb_strtolower($m)] ?? [],
-                'cawu'  => $perCawu,
-            ];
-        })->all();
-
-        // nilai[santri_id][mapel][cawu] = [harian, ujian, akhir]
-        $nilai = [];
-        foreach ($terkirim as $n) {
-            $nilai[$n->santri_id][$n->mapel][$n->cawu] = [
-                'harian' => $n->nilai_harian,
-                'ujian'  => $n->nilai_ujian,
-                'akhir'  => $n->nilai_akhir,
-            ];
-        }
+            return $mapel;
+        })->values();
+        $santris = collect($santriById)->sortBy('nama')->values();
+        $kelasWalikelas = $terms->firstWhere('walikelas_id', $guruId)?->walikelas?->nama
+            ?? $terms->first()?->walikelas?->nama;
 
         return Inertia::render('Dashboard/WaliKelas/Nilai', $dasar + [
             'kelas'   => [
                 'id'        => $kelas->id,
                 'nama'      => $kelas->nama_kelas,
-                'walikelas' => $kelasModel->walikelas?->nama,
+                'walikelas' => $kelasWalikelas,
             ],
-            'mapels'  => $mapels,
-            'santris' => $santris->map(fn ($s) => [
-                'id'            => $s->id,
-                'nis'           => $s->nis,
-                'nama'          => $s->nama,
-                'jenis_kelamin' => (int) $s->jenis_kelamin,
-            ])->values(),
+            'mapels'  => $mapels->all(),
+            'santris' => $santris,
             'nilai'   => (object) $nilai,
         ]);
     }

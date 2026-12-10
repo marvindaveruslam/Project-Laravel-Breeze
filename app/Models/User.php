@@ -3,7 +3,6 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -96,33 +95,6 @@ class User extends Authenticatable
         return $this->hasRole(self::ROLE_WALIKELAS);
     }
 
-    /**
-     * Batasi pencarian akun saat login per portal.
-     * Akun peran ganda boleh masuk lewat kedua portal (walikelas & guru).
-     */
-    public function scopeForPortal($query, array $roles)
-    {
-        return $query->where(function ($w) use ($roles) {
-            $w->whereIn('role', $roles);
-
-            if (in_array(self::ROLE_WALIKELAS, $roles, true)) {
-                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_GURU)->whereExists(
-                    fn ($s) => $s->selectRaw('1')->from('gurus')
-                        ->join('kelas', 'kelas.walikelas_id', '=', 'gurus.id')
-                        ->whereColumn('gurus.user_id', 'users.id')
-                ));
-            }
-
-            if (in_array(self::ROLE_GURU, $roles, true)) {
-                $w->orWhere(fn ($x) => $x->where('role', self::ROLE_WALIKELAS)->whereExists(
-                    fn ($s) => $s->selectRaw('1')->from('gurus')
-                        ->join('kelas_guru', 'kelas_guru.guru_id', '=', 'gurus.id')
-                        ->whereColumn('gurus.user_id', 'users.id')
-                ));
-            }
-        });
-    }
-
     public function guru()
     {
         return $this->hasOne(Guru::class);
@@ -170,10 +142,11 @@ class User extends Authenticatable
         }
 
         return \Illuminate\Support\Facades\DB::table('kelas_guru')
+            ->join('mapels', 'mapels.id', '=', 'kelas_guru.mata_pelajaran_id')
             ->where('guru_id', $guruId)
             ->where('kelas_id', $kelasId)
-            ->whereNotNull('mata_pelajaran')
-            ->pluck('mata_pelajaran')
+            ->whereNotNull('kelas_guru.mata_pelajaran_id')
+            ->pluck('mapels.nama')
             ->map(fn ($m) => trim($m))
             ->filter()
             ->unique()
@@ -186,12 +159,39 @@ class User extends Authenticatable
      * Admin/operator dan wali kelas dari kelas tsb mengelola semua mapel di kelasnya
      * (wali kelas tidak harus mengajar semua mapel); guru pengampu hanya mapel yang ia ajar.
      */
-    public function bolehMenilai(int $kelasId, string $mapel): bool
+    public function bolehMenilai(int $kelasId, string $mapel, ?string $activeRole = null): bool
     {
-        if ($this->isAdminLike() || in_array($kelasId, $this->walikelasKelasIds(), true)) {
+        $activeRole ??= $this->role;
+
+        if (in_array($activeRole, [self::ROLE_ADMIN, self::ROLE_OPERATOR], true)) {
             return true;
         }
 
-        return in_array(mb_strtolower(trim($mapel)), array_map('mb_strtolower', $this->mapelDiKelas($kelasId)), true);
+        if ($activeRole === self::ROLE_WALIKELAS && in_array($kelasId, $this->walikelasKelasIds(), true)) {
+            return true;
+        }
+
+        return in_array($activeRole, [self::ROLE_WALIKELAS, self::ROLE_GURU], true)
+            && in_array(mb_strtolower(trim($mapel)), array_map('mb_strtolower', $this->mapelDiKelas($kelasId)), true);
+    }
+
+    public function bolehMenilaiKelasMapel(KelasMapel $kelasMapel, string $activeRole): bool
+    {
+        if (in_array($activeRole, [self::ROLE_ADMIN, self::ROLE_OPERATOR], true)) {
+            return true;
+        }
+
+        if ($activeRole === self::ROLE_WALIKELAS) {
+            $guruId = $this->guru()->value('id');
+
+            if ($guruId && (int) $kelasMapel->kelasCaturwulan()->value('walikelas_id') === (int) $guruId) {
+                return true;
+            }
+        }
+
+        return in_array($activeRole, [self::ROLE_GURU, self::ROLE_WALIKELAS], true)
+            && $kelasMapel->guruAssignments()
+                ->whereHas('guru', fn ($query) => $query->where('user_id', $this->id))
+                ->exists();
     }
 }

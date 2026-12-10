@@ -5,6 +5,7 @@ namespace App\Imports;
 use App\Models\Kelas;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
+use App\Support\AcademicRoster;
 use App\Support\KelasNormalizer;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -84,9 +85,11 @@ class SantriImport implements ToCollection, WithHeadingRow
 
                 if ($santri) {
                     $santri->update($data);
+                    AcademicRoster::sync($santri->refresh());
                     $this->laporan['diperbarui']++;
                 } else {
-                    Santri::create(['nis' => $nis] + $data);
+                    $santri = Santri::create(['nis' => $nis] + $data);
+                    AcademicRoster::sync($santri);
                     $this->laporan['baru']++;
                 }
             }

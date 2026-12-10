@@ -120,15 +120,16 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                                 <td class="px-3 py-2 font-medium text-gray-900">{{ m.nama }}</td>
                                 <td class="px-3 py-2 text-xs text-gray-500">{{ m.guru.join(", ") || "-" }}</td>
                                 <td v-for="c in CAWU" :key="c" class="px-2 py-1.5 text-center">
-                                    <!-- PENTING: Link pakai mata_pelajaran_id -->
                                     <Link
-                                        :href="route('dashboard.nilai', { kelas_id: kelas.id, mata_pelajaran_id: m.id, cawu: c, tahun_ajaran_id: tahun })"
+                                        v-if="m.kelas_mapel[c]"
+                                        :href="route('dashboard.nilai', { kelas_id: kelas.id, kelas_mapel_id: m.kelas_mapel[c], cawu: c, tahun_ajaran_id: tahun })"
                                         class="block border rounded-md px-2 py-1 text-xs leading-tight hover:opacity-80"
                                         :class="kelasSel(sel(m, c))"
                                     >
                                         H {{ sel(m, c).harian }}/{{ total }} · U {{ sel(m, c).ujian }}/{{ total }}
                                         <span v-if="sel(m, c).draft" class="block text-[10px] text-yellow-700">{{ sel(m, c).draft }} belum dikirim guru</span>
                                     </Link>
+                                    <span v-else class="text-gray-300">–</span>
                                 </td>
                             </tr>
                         </tbody>

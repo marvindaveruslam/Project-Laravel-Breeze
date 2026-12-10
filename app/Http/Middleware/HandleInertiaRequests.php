@@ -37,6 +37,7 @@ class HandleInertiaRequests extends Middleware
                         'is_walikelas' => $request->user()->isWalikelas(),
                     ])
                     : null,
+                'active_role' => $request->session()->get('active_role'),
             ],
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),

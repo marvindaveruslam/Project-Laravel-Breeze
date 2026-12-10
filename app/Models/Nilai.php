@@ -18,6 +18,8 @@ class Nilai extends Model
 
     protected $fillable = [
         'santri_id',
+        'kelas_santri_id',
+        'kelas_mapel_id',
         'kelas_id',
         'tahun_ajaran_id',
         'guru_id',
@@ -41,6 +43,16 @@ class Nilai extends Model
     public function santri()
     {
         return $this->belongsTo(Santri::class);
+    }
+
+    public function kelasSantri()
+    {
+        return $this->belongsTo(KelasSantri::class);
+    }
+
+    public function kelasMapel()
+    {
+        return $this->belongsTo(KelasMapel::class);
     }
 
     public function kelas()

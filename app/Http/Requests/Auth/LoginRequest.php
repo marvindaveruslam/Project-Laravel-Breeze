@@ -38,26 +38,16 @@ class LoginRequest extends FormRequest
      *
      * @throws ValidationException
      */
-    public function authenticate(array $roles = []): void
+    public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
 
         $credentials = $this->only('email', 'password');
 
-        // Batasi login hanya untuk role yang sesuai dengan halaman login yang dipakai
-        if ($roles) {
-            $credentials['role_scope'] = fn ($query) => $query->forPortal($roles);
-        }
-
         if (! Auth::attempt($credentials, $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
-            // Kredensial benar tapi salah pintu login -> beri petunjuk yang jelas
-            $message = ($roles && Auth::validate($this->only('email', 'password')))
-                ? 'Akun ini tidak dapat masuk lewat halaman ini. Gunakan halaman login yang sesuai dengan peran Anda.'
-                : trans('auth.failed');
-
-            throw ValidationException::withMessages(['email' => $message]);
+            throw ValidationException::withMessages(['email' => trans('auth.failed')]);
         }
 
         RateLimiter::clear($this->throttleKey());

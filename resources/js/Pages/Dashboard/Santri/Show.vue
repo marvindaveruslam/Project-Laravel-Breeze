@@ -12,6 +12,7 @@ const props = defineProps({
     tahunAjaranId: { type: Number, default: null },
     ringkasanKehadiran: { type: Object, default: () => ({ hadir: 0, izin: 0, sakit: 0, alpa: 0 }) },
     riwayatKehadiran: { type: Array, default: () => [] },
+    daftarMapel: { type: Array, default: () => [] },
     kelasOptions: { type: Array, default: () => [] },
     access: { type: Object, default: () => ({ can_edit_admin_fields: false }) },
     flash: Object,
@@ -76,7 +77,7 @@ const kartu = [
     { key: "alpa", label: "Alpa", cls: "text-red-700", bg: "bg-red-50 border-red-100" },
 ];
 const hari = () => new Date().toISOString().slice(0, 10);
-const hadir = useForm({ tanggal: hari(), status: "hadir", keterangan: "" });
+const hadir = useForm({ tanggal: hari(), mapel_id: props.daftarMapel[0]?.id ?? "", status: "hadir", keterangan: "" });
 const simpanHadir = () =>
     hadir.post(route("dashboard.santri.kehadiran.store", props.santri.id), {
         preserveScroll: true,
@@ -250,8 +251,16 @@ const hapusHadir = (id) =>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end mb-4">
+                <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end mb-4">
                     <div><label class="text-xs text-gray-600">Tanggal</label><input v-model="hadir.tanggal" type="date" :class="input" /></div>
+                    <div>
+                        <label class="text-xs text-gray-600">Mata pelajaran</label>
+                        <select v-model="hadir.mapel_id" :class="input">
+                            <option value="">Pilih mata pelajaran</option>
+                            <option v-for="mapel in daftarMapel" :key="mapel.id" :value="mapel.id">{{ mapel.nama }}</option>
+                        </select>
+                        <p v-if="hadir.errors.mapel_id" class="mt-1 text-xs text-red-600">{{ hadir.errors.mapel_id }}</p>
+                    </div>
                     <div>
                         <label class="text-xs text-gray-600">Status</label>
                         <select v-model="hadir.status" :class="input">
@@ -264,12 +273,13 @@ const hapusHadir = (id) =>
 
                 <table class="w-full text-sm text-left">
                     <thead class="text-xs text-gray-700 uppercase bg-gray-50">
-                        <tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Keterangan</th><th class="px-3 py-2 w-16"></th></tr>
+                        <tr><th class="px-3 py-2">Tanggal</th><th class="px-3 py-2">Mata pelajaran</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Keterangan</th><th class="px-3 py-2 w-16"></th></tr>
                     </thead>
                     <tbody>
-                        <tr v-if="riwayatKehadiran.length === 0"><td colspan="4" class="px-3 py-4 text-center text-gray-500">Belum ada catatan kehadiran.</td></tr>
+                        <tr v-if="riwayatKehadiran.length === 0"><td colspan="5" class="px-3 py-4 text-center text-gray-500">Belum ada catatan kehadiran.</td></tr>
                         <tr v-for="r in riwayatKehadiran" :key="r.id" class="border-b">
                             <td class="px-3 py-2">{{ formatDate(r.tanggal) }}</td>
+                            <td class="px-3 py-2">{{ r.mapel?.nama || "-" }}</td>
                             <td class="px-3 py-2 capitalize">{{ r.status }}</td>
                             <td class="px-3 py-2 text-gray-500">{{ r.keterangan || "-" }}</td>
                             <td class="px-3 py-2 text-right"><button @click="hapusHadir(r.id)" class="text-xs text-red-600 hover:underline">Hapus</button></td>

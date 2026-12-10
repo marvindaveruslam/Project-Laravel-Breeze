@@ -185,17 +185,19 @@ class GuruMapelImport implements ToCollection
         }
 
         $kelas = $this->ambilKelas($info);
+        $master = Mapel::firstOrCreate(['nama' => $mapel]);
 
         $sudahAda = DB::table('kelas_guru')
             ->where('kelas_id', $kelas->id)
             ->where('guru_id', $guru->id)
-            ->where('mata_pelajaran', $mapel)
+            ->where('mata_pelajaran_id', $master->id)
             ->exists();
 
         if (! $sudahAda) {
             DB::table('kelas_guru')->insert([
                 'kelas_id'       => $kelas->id,
                 'guru_id'        => $guru->id,
+                'mata_pelajaran_id' => $master->id,
                 'mata_pelajaran' => $mapel,
                 'hari'           => null,
                 'jam_mulai'      => null,
@@ -207,7 +209,6 @@ class GuruMapelImport implements ToCollection
         }
 
         // Nama mapel paten: dibuat sekali di master, penulisan sudah dirapikan KelasNormalizer
-        $master = Mapel::firstOrCreate(['nama' => $mapel]);
         $this->mapelGuru[$guru->id][$master->id] = true;
     }
 

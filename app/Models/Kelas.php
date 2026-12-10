@@ -52,6 +52,11 @@ class Kelas extends Model
                     ->withTimestamps();
     }
 
+    public function kelasCaturwulans()
+    {
+        return $this->hasMany(KelasCaturwulan::class);
+    }
+
     /**
      * Relasi ke Walikelas (1 Kelas punya 1 Wali Kelas)
      */

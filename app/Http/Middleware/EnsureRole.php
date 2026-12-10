@@ -19,7 +19,14 @@ class EnsureRole
             return redirect()->route('login');
         }
 
-        if ($user->hasRole(...$roles)) {
+        $activeRole = $request->session()->get('active_role');
+        if (! $activeRole || ! $user->hasRole($activeRole)) {
+            $request->session()->forget('active_role');
+
+            return redirect()->route('role.select');
+        }
+
+        if (in_array($activeRole, $roles, true)) {
             return $next($request);
         }
 

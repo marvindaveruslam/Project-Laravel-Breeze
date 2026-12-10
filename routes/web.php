@@ -12,7 +12,6 @@ use App\Http\Controllers\MataPelajaranController;
 use App\Http\Controllers\NilaiController;
 use App\Http\Controllers\RaporController;
 use App\Http\Controllers\WaliKelasController;
-use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -25,13 +24,6 @@ Route::get('/', function () {
         'phpVersion' => PHP_VERSION,
     ]);
 });
-
-// ==========================================
-// RUTE AUTENTIKASI (MULTI-PORTAL)
-// ==========================================
-Route::get('login/{portal?}', [AuthenticatedSessionController::class, 'create'])
-    ->name('login');
-Route::post('login/{portal?}', [AuthenticatedSessionController::class, 'store']);
 
 require __DIR__.'/auth.php';
 
@@ -53,6 +45,7 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
         Route::get('guru', [DashboardController::class, 'guru'])->name('dashboard.guru');
         Route::get('absensi', [DashboardController::class, 'absensi'])->name('dashboard.absensi');
         Route::get('mata-pelajaran', [DashboardController::class, 'mataPelajaran'])->name('dashboard.mata-pelajaran');
+        Route::post('mata-pelajaran', [DashboardController::class, 'storeMapel'])->name('dashboard.mata-pelajaran.store');
 
         // Import Excel Kelas & Guru
         Route::post('classes/import', [KelasController::class, 'import'])->name('classes.import');
@@ -70,6 +63,8 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::middleware('role:admin,operator,walikelas')->group(function () {
         Route::get('classes', [DashboardController::class, 'classes'])->name('dashboard.classes');
         Route::get('classes/{kelas}/detail', [KelasController::class, 'show'])->name('dashboard.detail');
+        Route::get('classes/{kelas}/presensi-data', [KelasController::class, 'presensiData'])->name('classes.presensi.data');
+        Route::post('classes/{kelas}/presensi', [KelasController::class, 'storePresensi'])->name('classes.presensi');
         
         // Hanya Admin yang bisa tambah/edit/hapus jadwal & walikelas
         Route::middleware('role:admin,operator')->group(function () {
@@ -117,6 +112,6 @@ Route::middleware(['auth', 'role:admin,operator'])->group(function () {
     Route::resource('mata-pelajaran', MataPelajaranController::class);
 
     // Rute Nested Resource
-    Route::resource('kelas/{kelas}/santri', KelasSantriController::class);
-    Route::resource('kelas/{kelas}/guru', KelasGuruController::class);
+    Route::resource('kelas/{kelas}/santri', KelasSantriController::class)->names('kelas.santri');
+    Route::resource('kelas/{kelas}/guru', KelasGuruController::class)->names('kelas.guru');
 });

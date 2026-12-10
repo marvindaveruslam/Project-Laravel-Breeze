@@ -1,10 +1,11 @@
 <!-- resources/js/Pages/Dashboard/Classes/DetailClass.vue -->
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { Link, useForm, router } from '@inertiajs/vue3';
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 import { Head } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
+import axios from 'axios';
 
 const props = defineProps({
     kelas: {
@@ -23,6 +24,10 @@ const props = defineProps({
     },
     daftarGuru: { type: Array, default: () => [] },
     daftarMapel: { type: Array, default: () => [] }, // <--- Tambahan dari Controller
+    mapelPresensi: { type: Array, default: () => [] },
+    presensiMapelId: { type: [Number, String], default: null },
+    presensiTanggal: { type: String, required: true },
+    presensi: { type: Object, default: () => ({}) },
 });
 
 // ============================================
@@ -70,11 +75,43 @@ const formWalikelas = useForm({
     walikelas_id: props.kelas.walikelas_id || '',
 });
 
+const STATUS_PRESENSI = [
+    { value: 'hadir', label: 'Hadir' },
+    { value: 'izin', label: 'Izin' },
+    { value: 'sakit', label: 'Sakit' },
+    { value: 'alpa', label: 'Alpa' },
+];
+const mapelPresensi = ref(props.mapelPresensi);
+const presensiLoading = ref(false);
+let presensiRequestId = 0;
+const buatBarisPresensi = (dataPresensi = props.presensi) => (props.kelas.santris || []).map((santri) => ({
+    santri_id: santri.id,
+    nama: santri.nama,
+    nis: santri.nis,
+    status: dataPresensi?.[santri.id]?.status || '',
+    keterangan: dataPresensi?.[santri.id]?.keterangan || '',
+}));
+const formPresensi = useForm({
+    tanggal: props.presensiTanggal,
+    mapel_id: props.presensiMapelId || '',
+    presensi: buatBarisPresensi(),
+});
+watch(() => [props.presensiTanggal, props.presensiMapelId, props.mapelPresensi, props.presensi], () => {
+    formPresensi.tanggal = props.presensiTanggal;
+    formPresensi.mapel_id = props.presensiMapelId || '';
+    mapelPresensi.value = props.mapelPresensi;
+    formPresensi.presensi = buatBarisPresensi();
+}, { deep: true });
+
 // ============================================
 // COMPUTED
 // ============================================
 const totalSantri = computed(() => props.kelas.santris?.length || 0);
 const totalGuru = computed(() => props.kelas.gurus?.length || 0);
+const ringkasanPresensi = computed(() => Object.fromEntries(
+    STATUS_PRESENSI.map(({ value }) => [value, formPresensi.presensi.filter((row) => row.status === value).length])
+));
+const belumPresensi = computed(() => formPresensi.presensi.filter((row) => !row.status).length);
 
 // Helper: cari nama mapel dari ID
 const getMapelNama = (id) => {
@@ -175,8 +212,38 @@ const deleteJadwal = (guruId) => {
     });
 };
 
-const openPresensi = (guru) => {
-    Toast.fire({ icon: 'info', title: 'Fitur halaman absensi segera hadir!' });
+const gantiFilterPresensi = async () => {
+    const requestId = ++presensiRequestId;
+    presensiLoading.value = true;
+
+    try {
+        const { data } = await axios.get(route('classes.presensi.data', props.kelas.id), {
+            params: {
+                tanggal: formPresensi.tanggal,
+                mapel_id: formPresensi.mapel_id || undefined,
+            },
+        });
+
+        if (requestId !== presensiRequestId) return;
+
+        mapelPresensi.value = data.mapelPresensi;
+        formPresensi.mapel_id = data.presensiMapelId || '';
+        formPresensi.presensi = buatBarisPresensi(data.presensi);
+        formPresensi.clearErrors();
+    } catch {
+        if (requestId === presensiRequestId) {
+            Toast.fire({ icon: 'error', title: 'Gagal memuat presensi untuk tanggal tersebut.' });
+        }
+    } finally {
+        if (requestId === presensiRequestId) presensiLoading.value = false;
+    }
+};
+
+const simpanPresensi = () => {
+    formPresensi.post(route('classes.presensi', props.kelas.id), {
+        preserveScroll: true,
+        onSuccess: () => Toast.fire({ icon: 'success', title: 'Presensi kelas berhasil disimpan.' }),
+    });
 };
 
 const cekTabrakan = () => {
@@ -338,29 +405,118 @@ const cekTabrakan = () => {
 
                 <!-- TAB 2: Presensi Kelas -->
                 <div v-if="activeTab === 'presensi'">
-                    <div class="flex justify-between items-center mb-4">
-                        <h4 class="text-md font-semibold text-gray-700">📋 Daftar Pertemuan</h4>
-                        <span class="text-sm text-gray-500">Klik card untuk mengisi presensi</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div v-for="(guru, idx) in kelas.gurus" :key="guru.pivot?.id || guru.id"
-                             class="border border-gray-200 rounded-lg p-4 hover:shadow-md transition cursor-pointer bg-white"
-                             @click="openPresensi(guru)">
-                            <div class="flex justify-between items-start">
-                                <div>
-                                    <p class="text-sm font-semibold text-gray-900">Pertemuan {{ idx + 1 }}</p>
-                                    <p class="text-xs text-gray-500">{{ guru.pivot?.hari || '-' }}, {{ guru.pivot?.jam_mulai || '-' }} - {{ guru.pivot?.jam_selesai || '-' }}</p>
-                                    <p class="text-xs text-gray-500 mt-1">Mapel: {{ guru.pivot?.mata_pelajaran_id ? getMapelNama(guru.pivot.mata_pelajaran_id) : 'Umum' }}</p>
-                                </div>
-                                <span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-700 font-medium">
-                                    {{ totalSantri }} Santri
-                                </span>
+                    <div class="flex flex-wrap justify-between items-end gap-3 mb-4">
+                        <div>
+                            <h4 class="text-md font-semibold text-gray-700">Presensi per Mata Pelajaran</h4>
+                            <p class="text-xs text-gray-500 mt-1">{{ kelas.nama_kelas }} · {{ totalSantri }} santri</p>
+                        </div>
+                        <div class="flex flex-wrap items-end gap-3">
+                            <div>
+                                <label for="mapel-presensi" class="block text-xs font-medium text-gray-600 mb-1">Mata pelajaran</label>
+                                <select
+                                    id="mapel-presensi"
+                                    v-model="formPresensi.mapel_id"
+                                    class="min-w-52 border border-gray-300 rounded-md px-3 py-2 text-sm"
+                                    :disabled="!mapelPresensi.length"
+                                    @change="gantiFilterPresensi"
+                                >
+                                    <option value="">Pilih mata pelajaran</option>
+                                    <option v-for="mapel in mapelPresensi" :key="mapel.id" :value="mapel.id">{{ mapel.nama }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="tanggal-presensi" class="block text-xs font-medium text-gray-600 mb-1">Tanggal</label>
+                            <input
+                                id="tanggal-presensi"
+                                v-model="formPresensi.tanggal"
+                                type="date"
+                                class="border border-gray-300 rounded-md px-3 py-2 text-sm"
+                                @change="gantiFilterPresensi"
+                            />
                             </div>
                         </div>
-                        <div v-if="!kelas.gurus || kelas.gurus.length === 0" class="col-span-3 text-center py-8 text-gray-500 bg-gray-50 rounded-lg border border-dashed">
-                            Belum ada jadwal / guru yang di-assign.
+                    </div>
+
+                    <p v-if="presensiLoading" class="flex items-center gap-2 text-sm text-gray-500 mb-3" role="status" aria-live="polite">
+                        <span class="h-4 w-4 rounded-full border-2 border-gray-300 border-t-blue-600 animate-spin"></span>
+                        Memuat presensi...
+                    </p>
+
+                    <p v-if="!mapelPresensi.length && !presensiLoading" class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-md p-3 mb-4">
+                        Belum ada mata pelajaran terjadwal untuk kelas ini.
+                    </p>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-4" :class="{ 'opacity-50': presensiLoading }">
+                        <div v-for="status in STATUS_PRESENSI" :key="status.value" class="border border-gray-200 rounded-md bg-white px-3 py-2">
+                            <p class="text-xs text-gray-500">{{ status.label }}</p>
+                            <p class="text-lg font-semibold text-gray-900">{{ ringkasanPresensi[status.value] }}</p>
                         </div>
+                        <div class="border border-gray-200 rounded-md bg-white px-3 py-2">
+                            <p class="text-xs text-gray-500">Belum diisi</p>
+                            <p class="text-lg font-semibold" :class="belumPresensi ? 'text-amber-700' : 'text-gray-900'">{{ belumPresensi }}</p>
+                        </div>
+                    </div>
+
+                    <p v-if="Object.keys(formPresensi.errors).length" class="text-sm text-red-600 mb-3">
+                        Periksa kembali status setiap santri. Semua santri harus memiliki status sebelum disimpan.
+                    </p>
+
+                    <div v-if="formPresensi.presensi.length && formPresensi.mapel_id" class="overflow-x-auto border border-gray-200 rounded-md" :class="{ 'opacity-50 pointer-events-none': presensiLoading }">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="px-3 py-2 w-12 text-xs font-medium text-gray-500">#</th>
+                                    <th class="px-3 py-2 text-xs font-medium text-gray-500">Santri</th>
+                                    <th class="px-3 py-2 w-44 text-xs font-medium text-gray-500">Status</th>
+                                    <th class="px-3 py-2 text-xs font-medium text-gray-500">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(row, index) in formPresensi.presensi" :key="row.santri_id" class="border-b last:border-0">
+                                    <td class="px-3 py-2 text-gray-500">{{ index + 1 }}</td>
+                                    <td class="px-3 py-2">
+                                        <div class="font-medium text-gray-900">{{ row.nama }}</div>
+                                        <div class="text-xs text-gray-500">{{ row.nis }}</div>
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        <select
+                                            v-model="row.status"
+                                            class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+                                            :class="formPresensi.errors[`presensi.${index}.status`] ? 'border-red-500' : ''"
+                                        >
+                                            <option value="">Pilih status</option>
+                                            <option v-for="status in STATUS_PRESENSI" :key="status.value" :value="status.value">{{ status.label }}</option>
+                                        </select>
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        <input
+                                            v-model="row.keterangan"
+                                            type="text"
+                                            maxlength="255"
+                                            placeholder="Opsional"
+                                            class="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm"
+                                        />
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p v-else-if="!presensiLoading && formPresensi.mapel_id && !formPresensi.presensi.length" class="text-sm text-gray-500 text-center py-8 bg-gray-50 rounded-md border border-dashed">
+                        Belum ada santri terdaftar di kelas ini.
+                    </p>
+                    <p v-else-if="!presensiLoading && mapelPresensi.length" class="text-sm text-gray-500 text-center py-8 bg-gray-50 rounded-md border border-dashed">
+                        Pilih mata pelajaran untuk melihat presensi.
+                    </p>
+
+                    <div v-if="formPresensi.presensi.length && formPresensi.mapel_id" class="flex justify-end mt-4">
+                        <button
+                            type="button"
+                            @click="simpanPresensi"
+                            :disabled="formPresensi.processing || presensiLoading || belumPresensi > 0"
+                            class="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {{ formPresensi.processing ? 'Menyimpan...' : 'Simpan Presensi' }}
+                        </button>
                     </div>
                 </div>
 

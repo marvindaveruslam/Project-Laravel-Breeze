@@ -6,11 +6,15 @@ use App\Exports\SantriTemplateExport;
 use App\Imports\SantriImport;
 use App\Models\KehadiranSantri;
 use App\Models\Kelas;
+use App\Models\KelasSantri;
+use App\Models\Mapel;
 use App\Models\Nilai;
 use App\Models\Santri;
 use App\Models\TahunAjaran;
-use App\Models\MataPelajaran; // Tambahan
+use App\Support\AcademicOfferingSync;
+use App\Support\AcademicRoster;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -50,7 +54,10 @@ class SantriController extends Controller
         $validated['tahun_ajaran_id'] ??= TahunAjaran::aktif()?->id;
         $validated['status'] = $validated['status'] ?? 'Aktif';
 
-        Santri::create($validated);
+        DB::transaction(function () use ($validated) {
+            $santri = Santri::create($validated);
+            AcademicRoster::sync($santri);
+        });
 
         return redirect()
             ->route('dashboard.santri')
@@ -74,7 +81,10 @@ class SantriController extends Controller
             unset($validated['status']);
         }
 
-        $santri->update($validated);
+        DB::transaction(function () use ($santri, $validated) {
+            $santri->update($validated);
+            AcademicRoster::sync($santri->refresh());
+        });
 
         return redirect()
             ->route('dashboard.santri')
@@ -129,14 +139,20 @@ class SantriController extends Controller
             'nama.regex' => 'Format tahun ajaran harus seperti 2026/2027.',
         ]);
 
-        if (! empty($validated['is_aktif'])) {
-            TahunAjaran::query()->update(['is_aktif' => false]);
-        }
+        DB::transaction(function () use ($validated) {
+            if (! empty($validated['is_aktif'])) {
+                TahunAjaran::query()->update(['is_aktif' => false]);
+            }
 
-        TahunAjaran::create([
-            'nama'     => $validated['nama'],
-            'is_aktif' => (bool) ($validated['is_aktif'] ?? false),
-        ]);
+            $tahunAjaran = TahunAjaran::create([
+                'nama' => $validated['nama'],
+                'is_aktif' => (bool) ($validated['is_aktif'] ?? false),
+            ]);
+
+            foreach (Kelas::orderBy('id')->get() as $kelas) {
+                AcademicOfferingSync::syncYear($kelas, (int) $tahunAjaran->id);
+            }
+        });
 
         return back()->with('success', 'Tahun ajaran berhasil ditambahkan.');
     }
@@ -208,23 +224,29 @@ class SantriController extends Controller
         $tahunId = (int) $request->query('tahun_ajaran_id')
             ?: ($tahunAjarans->firstWhere('is_aktif', true)?->id ?? $tahunAjarans->first()?->id);
 
+        $rosterIds = KelasSantri::where('santri_id', $santri->id)
+            ->whereHas('kelasCaturwulan.caturwulan', fn ($query) => $query->where('tahun_ajaran_id', $tahunId))
+            ->pluck('id');
         $nilai = [];
-        // PERBAIKAN: Menggunakan mata_pelajaran_id dan eager load relasinya
-        $dataNilai = Nilai::with('mataPelajaran')
-            ->where('santri_id', $santri->id)
-            ->where('tahun_ajaran_id', $tahunId)
+        $dataNilai = Nilai::with([
+            'kelasMapel.mapel:id,nama',
+            'kelasMapel.kelasCaturwulan.caturwulan:id,nomor',
+        ])
+            ->whereIn('kelas_santri_id', $rosterIds)
             ->where('status', Nilai::TERKIRIM)
-            ->orderBy('mata_pelajaran_id') // <--- Ganti mapel ke ID
             ->get();
 
-        foreach ($dataNilai as $n) {
-            // Gunakan nama mapel dari relasi, fallback ke ID jika relasi kosong
-            $namaMapel = $n->mataPelajaran ? $n->mataPelajaran->nama_mapel : $n->mata_pelajaran_id;
-            
-            $nilai[$namaMapel][$n->cawu] = [
-                'harian' => $n->nilai_harian,
-                'ujian'  => $n->nilai_ujian,
-                'akhir'  => $n->nilai_akhir,
+        foreach ($dataNilai as $row) {
+            $namaMapel = $row->kelasMapel?->mapel?->nama;
+            $cawu = $row->kelasMapel?->kelasCaturwulan?->caturwulan?->nomor;
+            if (! $namaMapel || ! $cawu) {
+                continue;
+            }
+
+            $nilai[$namaMapel][$cawu] = [
+                'harian' => $row->nilai_harian,
+                'ujian' => $row->nilai_ujian,
+                'akhir' => $row->nilai_akhir,
             ];
         }
 
@@ -261,8 +283,9 @@ class SantriController extends Controller
             'tahunAjarans'      => $tahunAjarans,
             'tahunAjaranId'     => $tahunId,
             'ringkasanKehadiran' => $ringkasan,
-            'riwayatKehadiran'  => $santri->kehadirans()->orderByDesc('tanggal')->limit(15)
-                ->get(['id', 'tanggal', 'status', 'keterangan']),
+            'riwayatKehadiran'  => $santri->kehadirans()->with('mapel:id,nama')->orderByDesc('tanggal')->limit(15)
+                ->get(['id', 'mapel_id', 'tanggal', 'status', 'keterangan']),
+            'daftarMapel'       => Mapel::orderBy('nama')->get(['id', 'nama']),
             'kelasOptions'      => $user->isAdminLike()
                 ? Kelas::orderBy('tingkat')->orderBy('nama_kelas')->get(['id', 'nama_kelas', 'tingkat'])
                 : [],
@@ -296,7 +319,13 @@ class SantriController extends Controller
             ];
         }
 
-        $santri->update($request->validate($aturan));
+        $validated = $request->validate($aturan);
+        DB::transaction(function () use ($santri, $validated, $admin) {
+            $santri->update($validated);
+            if ($admin) {
+                AcademicRoster::sync($santri->refresh());
+            }
+        });
 
         return back()->with('success', 'Biodata santri berhasil diperbarui.');
     }
@@ -307,12 +336,13 @@ class SantriController extends Controller
 
         $data = $request->validate([
             'tanggal'    => 'required|date',
+            'mapel_id'   => 'required|exists:mapels,id',
             'status'     => ['required', Rule::in(KehadiranSantri::STATUSES)],
             'keterangan' => 'nullable|string|max:255',
         ]);
 
         KehadiranSantri::updateOrCreate(
-            ['santri_id' => $santri->id, 'tanggal' => $data['tanggal']],
+            ['santri_id' => $santri->id, 'tanggal' => $data['tanggal'], 'mapel_id' => $data['mapel_id']],
             ['status' => $data['status'], 'keterangan' => $data['keterangan'] ?? null]
         );
 

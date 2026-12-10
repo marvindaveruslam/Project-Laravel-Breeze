@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\KelasSantri;
 use App\Models\Kelas;
-use App\Models\Santri; // <-- TAMBAHKAN INI
+use App\Models\Santri;
+use App\Models\TahunAjaran;
+use App\Support\AcademicRoster;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class KelasSantriController extends Controller
@@ -52,7 +54,12 @@ class KelasSantriController extends Controller
             'no_hp' => 'nullable|string|max:15',
         ]);
 
-        Santri::create($validated);
+        DB::transaction(function () use ($validated) {
+            $santri = Santri::create($validated + [
+                'tahun_ajaran_id' => TahunAjaran::aktif()?->id,
+            ]);
+            AcademicRoster::sync($santri);
+        });
 
         return redirect()
             ->route('kelas.santri')
@@ -86,7 +93,11 @@ class KelasSantriController extends Controller
             'no_hp' => 'nullable|string|max:15',
         ]);
 
-        $santri->update($validated);
+        $validated['tahun_ajaran_id'] = $santri->tahun_ajaran_id ?: TahunAjaran::aktif()?->id;
+        DB::transaction(function () use ($santri, $validated) {
+            $santri->update($validated);
+            AcademicRoster::sync($santri->refresh());
+        });
 
         return redirect()
             ->route('kelas.santri')
