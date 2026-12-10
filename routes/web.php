@@ -10,6 +10,7 @@ use App\Http\Controllers\KelasGuruController;
 use App\Http\Controllers\AbsensiController;
 use App\Http\Controllers\MataPelajaranController;
 use App\Http\Controllers\NilaiController;
+use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\RaporController;
 use App\Http\Controllers\WaliKelasController;
 use Illuminate\Foundation\Application;
@@ -41,7 +42,11 @@ Route::middleware('auth')->prefix('dashboard')->group(function () {
     // --- HANYA ADMIN & OPERATOR ---
     Route::middleware('role:admin,operator')->group(function () {
         Route::get('/', [DashboardController::class, 'index'])->name('dashboard.index');
-        Route::get('finance', [DashboardController::class, 'finance'])->name('dashboard.finance');
+        // Keuangan / SPP (CRUD)
+        Route::get('finance', [PembayaranController::class, 'index'])->name('dashboard.finance');
+        Route::post('finance', [PembayaranController::class, 'store'])->name('dashboard.finance.store');
+        Route::put('finance/{pembayaran}', [PembayaranController::class, 'update'])->whereNumber('pembayaran')->name('dashboard.finance.update');
+        Route::delete('finance/{pembayaran}', [PembayaranController::class, 'destroy'])->whereNumber('pembayaran')->name('dashboard.finance.destroy');
         Route::get('guru', [DashboardController::class, 'guru'])->name('dashboard.guru');
         Route::get('absensi', [DashboardController::class, 'absensi'])->name('dashboard.absensi');
         Route::get('mata-pelajaran', [DashboardController::class, 'mataPelajaran'])->name('dashboard.mata-pelajaran');

@@ -248,13 +248,6 @@ class DashboardController extends Controller
     }
 
     /**
-     * Halaman Keuangan
-     */
-    public function finance(Request $request): Response
-    {
-        return Inertia::render('Dashboard/Finance/GeneralFinance');
-    }
-    /**
      * Halaman Detail Kelas (dengan data dummy)
      */
     public function detail($id): Response
