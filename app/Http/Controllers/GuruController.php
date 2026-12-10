@@ -61,7 +61,10 @@ class GuruController extends Controller
                     ->map(fn ($k) => [
                         'kelas_id'   => $k->id,
                         'kelas'      => $k->nama_kelas,
-                        'mapel'      => $k->pivot->mata_pelajaran,
+                        // PERBAIKAN: Ambil nama mapel dari relasi mata_pelajaran_id
+                        'mapel'      => $k->pivot->mata_pelajaran_id 
+                            ? \App\Models\Mapel::find($k->pivot->mata_pelajaran_id)?->nama 
+                            : '-',
                         'wali_juga'  => $g->waliKelas && (int) $g->waliKelas->id === (int) $k->id,
                     ])->values();
 

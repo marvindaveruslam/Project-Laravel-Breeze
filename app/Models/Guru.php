@@ -12,7 +12,7 @@ class Guru extends Model
 {
     use HasFactory;
 
-    protected $table = 'gurus'; // Pastikan nama tabelnya sesuai
+    protected $table = 'gurus';
 
     /** Batas mata pelajaran yang boleh diampu satu guru. */
     public const MAKS_MAPEL = 3;
@@ -36,7 +36,7 @@ class Guru extends Model
     }
 
     /**
-     * Relasi ke Mata Pelajaran
+     * Relasi ke Mata Pelajaran (master)
      */
     public function mataPelajarans()
     {
@@ -53,18 +53,17 @@ class Guru extends Model
 
     /**
      * Relasi ke Kelas (Many-to-Many)
-     * Digunakan untuk mengetahui guru ini mengajar di kelas mana saja
+     * PERBAIKAN: withPivot menggunakan 'mata_pelajaran_id'.
      */
     public function kelas()
     {
         return $this->belongsToMany(Kelas::class, 'kelas_guru', 'guru_id', 'kelas_id')
-                    ->withPivot('mata_pelajaran', 'hari', 'jam_mulai', 'jam_selesai')
+                    ->withPivot('mata_pelajaran_id', 'hari', 'jam_mulai', 'jam_selesai')
                     ->withTimestamps();
     }
 
     /**
      * Relasi sebagai Wali Kelas
-     * Digunakan untuk mengetahui guru ini menjadi wali kelas di kelas mana
      */
     public function waliKelas()
     {
@@ -83,18 +82,12 @@ class Guru extends Model
     // MATA PELAJARAN GURU (maks. 3, nama dari master)
     // ---------------------------------------------------------
 
-    /**
-     * Ganti daftar mapel guru. $mapelIds harus id dari tabel `mapels`.
-     */
     public function setMapel(array $mapelIds): void
     {
         $this->mapels()->sync(array_values(array_unique($mapelIds)));
         $this->perbaruiRingkasanMapel();
     }
 
-    /**
-     * Tambah satu mapel tanpa menghapus yang lain. Mengembalikan false bila sudah 3.
-     */
     public function tambahMapel(int $mapelId): bool
     {
         if ($this->mapels()->where('mapels.id', $mapelId)->exists()) {
@@ -111,10 +104,6 @@ class Guru extends Model
         return true;
     }
 
-    /**
-     * Kolom gurus.mata_pelajaran hanya ringkasan teks dari relasi `mapels`
-     * (dipakai tampilan lama). Sumber datanya tetap tabel guru_mapel.
-     */
     public function perbaruiRingkasanMapel(): void
     {
         if (! Schema::hasColumn('gurus', 'mata_pelajaran')) {
@@ -130,22 +119,12 @@ class Guru extends Model
     // ---------------------------------------------------------
     // PENUGASAN: WALI KELAS vs GURU PENGAMPU (DIPISAH)
     // ---------------------------------------------------------
-    // - Wali kelas  : kelas.walikelas_id            (satu kelas = satu wali)
-    // - Pengampu    : tabel kelas_guru (guru+kelas+mapel)
-    // Mengubah yang satu TIDAK mengubah yang lain, sehingga guru boleh jadi wali
-    // sekaligus mengajar di kelasnya sendiri maupun kelas lain.
 
-    /**
-     * Jadikan guru ini wali dari $kelasId (null = lepas dari jabatan wali kelas).
-     * Hanya menyentuh kelas.walikelas_id; tabel kelas_guru tidak diubah.
-     */
     public function tetapkanWaliKelas(?int $kelasId): void
     {
-        // Wali lama dari kelas tujuan (akan digantikan) perlu disinkronkan rolenya juga
         $waliLama = $kelasId ? Kelas::whereKey($kelasId)->value('walikelas_id') : null;
 
         DB::transaction(function () use ($kelasId) {
-            // Satu guru memegang satu kelas sebagai wali
             Kelas::where('walikelas_id', $this->id)
                 ->when($kelasId, fn ($q) => $q->where('id', '!=', $kelasId))
                 ->update(['walikelas_id' => null]);
@@ -163,10 +142,6 @@ class Guru extends Model
         }
     }
 
-    /**
-     * Samakan users.role dengan data penugasan: wali kelas -> 'walikelas', selain itu 'guru'.
-     * Akun admin/operator tidak disentuh.
-     */
     public function sinkronkanRoleUser(): void
     {
         if (! $this->user_id) {
@@ -189,10 +164,6 @@ class Guru extends Model
     // PENGECEKAN GURU TAHFIDZ
     // ---------------------------------------------------------
 
-    /**
-     * Ringkasan keterlibatan guru di kelas Tahfidz dan kelas lain.
-     * Memakai relasi `kelas` (pivot kelas_guru); relasi sebaiknya sudah di-eager-load.
-     */
     public function ringkasanTahfidz(): array
     {
         $kelas = $this->relationLoaded('kelas') ? $this->kelas : $this->kelas()->get();
@@ -210,17 +181,11 @@ class Guru extends Model
         ];
     }
 
-    /**
-     * Scope: guru yang mengajar minimal satu kelas Tahfidz.
-     */
     public function scopeMengajarTahfidz($query)
     {
         return $query->whereHas('kelas', fn ($q) => $q->where('kelas.is_tahfidz', true));
     }
 
-    /**
-     * Scope: guru Tahfidz yang JUGA mengajar di kelas non-Tahfidz.
-     */
     public function scopeTahfidzDanKelasLain($query)
     {
         return $query->whereHas('kelas', fn ($q) => $q->where('kelas.is_tahfidz', true))

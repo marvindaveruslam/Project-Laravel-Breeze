@@ -21,7 +21,8 @@ const props = defineProps({
             santris: [],
         })
     },
-    daftarGuru: { type: Array, default: () => [] }
+    daftarGuru: { type: Array, default: () => [] },
+    daftarMapel: { type: Array, default: () => [] }, // <--- Tambahan dari Controller
 });
 
 // ============================================
@@ -46,19 +47,19 @@ const showEditWalikelas = ref(false);
 const showEditJadwal = ref(false);
 const editingGuruId = ref(null);
 
-// Form Jadwal (Tambah)
+// Form Jadwal (Tambah) — PERBAIKAN: gunakan mata_pelajaran_id
 const formJadwal = useForm({
     guru_id: '',
-    mata_pelajaran: '',
+    mata_pelajaran_id: '',
     hari: '',
     jam_mulai: '',
     jam_selesai: '',
 });
 
-// Form Jadwal (Edit)
+// Form Jadwal (Edit) — PERBAIKAN: gunakan mata_pelajaran_id
 const formEditJadwal = useForm({
     guru_id: '',
-    mata_pelajaran: '',
+    mata_pelajaran_id: '',
     hari: '',
     jam_mulai: '',
     jam_selesai: '',
@@ -74,6 +75,11 @@ const formWalikelas = useForm({
 // ============================================
 const totalSantri = computed(() => props.kelas.santris?.length || 0);
 const totalGuru = computed(() => props.kelas.gurus?.length || 0);
+
+// Helper: cari nama mapel dari ID
+const getMapelNama = (id) => {
+    return props.daftarMapel.find(m => m.id === id)?.nama ?? '-';
+};
 
 // ============================================
 // FUNGSI WALIKELAS
@@ -125,7 +131,7 @@ const saveJadwal = () => {
 const openEditJadwal = (guru) => {
     editingGuruId.value = guru.id;
     formEditJadwal.guru_id = guru.id;
-    formEditJadwal.mata_pelajaran = guru.pivot?.mata_pelajaran || '';
+    formEditJadwal.mata_pelajaran_id = guru.pivot?.mata_pelajaran_id || ''; // <--- ID
     formEditJadwal.hari = guru.pivot?.hari || '';
     formEditJadwal.jam_mulai = guru.pivot?.jam_mulai || '';
     formEditJadwal.jam_selesai = guru.pivot?.jam_selesai || '';
@@ -300,7 +306,7 @@ const cekTabrakan = () => {
                                     <td class="px-4 py-3 text-gray-900 font-medium">{{ guru.nama }}</td>
                                     <td class="px-4 py-3">
                                         <span class="px-2 py-1 text-xs rounded border border-blue-200 bg-blue-50 text-blue-700">
-                                            {{ guru.pivot?.mata_pelajaran || 'Umum' }}
+                                            {{ guru.pivot?.mata_pelajaran_id ? getMapelNama(guru.pivot.mata_pelajaran_id) : 'Umum' }}
                                         </span>
                                     </td>
                                     <td class="px-4 py-3 text-gray-600">{{ guru.pivot?.hari || '-' }}</td>
@@ -308,7 +314,6 @@ const cekTabrakan = () => {
                                     <td class="px-4 py-3 text-gray-600">{{ guru.pivot?.jam_selesai || '-' }}</td>
                                     <td class="px-4 py-3">
                                         <div class="flex items-center justify-center gap-1">
-                                            <!-- TOMBOL EDIT -->
                                             <button
                                                 @click="openEditJadwal(guru)"
                                                 class="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded transition"
@@ -316,7 +321,6 @@ const cekTabrakan = () => {
                                             >
                                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
                                             </button>
-                                            <!-- TOMBOL HAPUS -->
                                             <button
                                                 @click="deleteJadwal(guru.id)"
                                                 class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition"
@@ -347,7 +351,7 @@ const cekTabrakan = () => {
                                 <div>
                                     <p class="text-sm font-semibold text-gray-900">Pertemuan {{ idx + 1 }}</p>
                                     <p class="text-xs text-gray-500">{{ guru.pivot?.hari || '-' }}, {{ guru.pivot?.jam_mulai || '-' }} - {{ guru.pivot?.jam_selesai || '-' }}</p>
-                                    <p class="text-xs text-gray-500 mt-1">Mapel: {{ guru.pivot?.mata_pelajaran || 'Umum' }}</p>
+                                    <p class="text-xs text-gray-500 mt-1">Mapel: {{ guru.pivot?.mata_pelajaran_id ? getMapelNama(guru.pivot.mata_pelajaran_id) : 'Umum' }}</p>
                                 </div>
                                 <span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-700 font-medium">
                                     {{ totalSantri }} Santri
@@ -386,8 +390,8 @@ const cekTabrakan = () => {
                                 <tr v-for="(santri, idx) in kelas.santris" :key="santri.id" class="hover:bg-gray-50 transition">
                                     <td class="px-4 py-2 text-gray-500 text-center">{{ idx + 1 }}</td>
                                     <td class="px-4 py-2 text-gray-700 font-mono text-xs">{{ santri.nis }}</td>
-                                    <td class="px-4 py-2 text-gray-900 font-medium">{{ santri.name || santri.nama }}</td>
-                                    <td class="px-4 py-2 text-gray-600">{{ santri.gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
+                                    <td class="px-4 py-2 text-gray-900 font-medium">{{ santri.nama || santri.name }}</td>
+                                    <td class="px-4 py-2 text-gray-600">{{ santri.jenis_kelamin === 'L' || santri.gender === 'L' ? 'Laki-laki' : 'Perempuan' }}</td>
                                     <td class="px-4 py-2">
                                         <span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-700">
                                             {{ santri.status || 'Aktif' }}
@@ -447,8 +451,11 @@ const cekTabrakan = () => {
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran *</label>
-                        <input v-model="formJadwal.mata_pelajaran" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Contoh: Fiqih">
-                        <p v-if="formJadwal.errors.mata_pelajaran" class="text-xs text-red-500 mt-1">{{ formJadwal.errors.mata_pelajaran }}</p>
+                        <select v-model="formJadwal.mata_pelajaran_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">-- Pilih Mata Pelajaran --</option>
+                            <option v-for="mapel in daftarMapel" :key="mapel.id" :value="mapel.id">{{ mapel.nama }}</option>
+                        </select>
+                        <p v-if="formJadwal.errors.mata_pelajaran_id" class="text-xs text-red-500 mt-1">{{ formJadwal.errors.mata_pelajaran_id }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Hari *</label>
@@ -505,8 +512,11 @@ const cekTabrakan = () => {
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Mata Pelajaran *</label>
-                        <input v-model="formEditJadwal.mata_pelajaran" type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Contoh: Fiqih">
-                        <p v-if="formEditJadwal.errors.mata_pelajaran" class="text-xs text-red-500 mt-1">{{ formEditJadwal.errors.mata_pelajaran }}</p>
+                        <select v-model="formEditJadwal.mata_pelajaran_id" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="">-- Pilih Mata Pelajaran --</option>
+                            <option v-for="mapel in daftarMapel" :key="mapel.id" :value="mapel.id">{{ mapel.nama }}</option>
+                        </select>
+                        <p v-if="formEditJadwal.errors.mata_pelajaran_id" class="text-xs text-red-500 mt-1">{{ formEditJadwal.errors.mata_pelajaran_id }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Hari *</label>

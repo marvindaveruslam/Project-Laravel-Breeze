@@ -171,7 +171,6 @@ const openSantriModal = () => {
 };
 
 const submitSantri = () => {
-    // Validasi
     if (!formSantri.value.nis || !formSantri.value.nama || !formSantri.value.jenis_kelamin || !formSantri.value.kelas_id) {
         Toast.fire({
             icon: 'warning',
@@ -225,7 +224,6 @@ const openGuruModal = () => {
 };
 
 const submitGuru = () => {
-    // Validasi
     if (!formGuru.value.nama) {
         Toast.fire({
             icon: 'warning',
@@ -312,6 +310,13 @@ const getJenisKelaminLabel = (jk) => {
     if (jk === 'P' || jk === '2') return 'Perempuan';
     return jk || '-';
 };
+
+// Helper: inisial kelas untuk logo
+const getKelasInitials = (nama) => {
+    if (!nama) return 'K';
+    // Ambil 2 karakter pertama (angka + huruf), misal "1A", "2B"
+    return nama.substring(0, 2).toUpperCase();
+};
 </script>
 
 <template>
@@ -322,9 +327,7 @@ const getJenisKelaminLabel = (jk) => {
         header-title="📊 Dashboard Utama"
         header-subtitle="Selamat datang kembali, Adi | Pimpinan"
     >
-        <!-- ========================================== -->
-        <!-- SEARCH BAR                                -->
-        <!-- ========================================== -->
+        <!-- SEARCH BAR -->
         <div class="mb-6">
             <div class="flex flex-col sm:flex-row gap-3">
                 <div class="flex-1 relative">
@@ -379,9 +382,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- SEARCH RESULTS                            -->
-        <!-- ========================================== -->
+        <!-- SEARCH RESULTS -->
         <div v-if="searchResults.length > 0" class="mb-6">
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="px-6 py-3 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-100">
@@ -422,9 +423,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- STATISTIK CARDS                           -->
-        <!-- ========================================== -->
+        <!-- STATISTIK CARDS -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
             <div 
                 v-for="(stat, idx) in statsCards" 
@@ -445,9 +444,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- DAFTAR KELAS                              -->
-        <!-- ========================================== -->
+        <!-- DAFTAR KELAS (LOGO DIPERBAIKI) -->
         <div class="grid grid-cols-1 gap-6 mb-6">
             <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
@@ -465,14 +462,15 @@ const getJenisKelaminLabel = (jk) => {
                          class="px-6 py-4 hover:bg-gray-50 transition cursor-pointer"
                          @click="goToKelas">
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold">
-                                    {{ cls.nama_kelas }}
+                            <div class="flex items-center gap-4 min-w-0">
+                                <!-- LOGO KELAS: kotak dengan inisial (lebih rapi di HP) -->
+                                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs sm:text-sm shrink-0">
+                                    {{ getKelasInitials(cls.nama_kelas) }}
                                 </div>
-                                <div>
-                                    <div class="flex items-center gap-3">
-                                        <span class="text-sm font-semibold text-gray-800">{{ cls.nama_kelas }}</span>
-                                        <span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-sm font-semibold text-gray-800 truncate">{{ cls.nama_kelas }}</span>
+                                        <span class="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full whitespace-nowrap">
                                             {{ cls.santris_count || 0 }} Santri
                                         </span>
                                     </div>
@@ -481,16 +479,14 @@ const getJenisKelaminLabel = (jk) => {
                                     </div>
                                 </div>
                             </div>
-                            <span class="text-xs text-gray-400">Klik untuk detail →</span>
+                            <span class="text-xs text-gray-400 hidden sm:inline">Klik untuk detail →</span>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- AKTIVITAS TERBARU                         -->
-        <!-- ========================================== -->
+        <!-- AKTIVITAS TERBARU -->
         <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
             <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
                 <div>
@@ -528,9 +524,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- INFO CARD                                 -->
-        <!-- ========================================== -->
+        <!-- INFO CARD -->
         <div class="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
             <div class="bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg p-4 border border-blue-200">
                 <div class="flex items-center gap-3">
@@ -589,9 +583,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- MODAL TAMBAH SANTRI                       -->
-        <!-- ========================================== -->
+        <!-- MODAL TAMBAH SANTRI -->
         <div v-if="showSantriModal" class="fixed inset-0 z-50 overflow-y-auto">
             <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" @click="showSantriModal = false"></div>
             <div class="flex items-center justify-center min-h-screen p-4">
@@ -682,9 +674,7 @@ const getJenisKelaminLabel = (jk) => {
             </div>
         </div>
 
-        <!-- ========================================== -->
-        <!-- MODAL TAMBAH GURU                         -->
-        <!-- ========================================== -->
+        <!-- MODAL TAMBAH GURU -->
         <div v-if="showGuruModal" class="fixed inset-0 z-50 overflow-y-auto">
             <div class="fixed inset-0 bg-black bg-opacity-50 transition-opacity" @click="showGuruModal = false"></div>
             <div class="flex items-center justify-center min-h-screen p-4">

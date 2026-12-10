@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Facades\DB;
 
 class Kelas extends Model
 {
@@ -33,8 +34,7 @@ class Kelas extends Model
     }
 
     /**
-     * Relasi ke Santri. Santri menyimpan kelas_id langsung di tabel santris,
-     * sehingga relasinya hasMany (sebelumnya salah memakai pivot + model Student).
+     * Relasi ke Santri.
      */
     public function santris()
     {
@@ -43,11 +43,12 @@ class Kelas extends Model
 
     /**
      * Relasi ke Guru Pengajar (Many-to-Many)
+     * Menggunakan pivot `kelas_guru` dengan foreign key `mata_pelajaran_id`.
      */
     public function gurus()
     {
         return $this->belongsToMany(Guru::class, 'kelas_guru', 'kelas_id', 'guru_id')
-                    ->withPivot('mata_pelajaran', 'hari', 'jam_mulai', 'jam_selesai')
+                    ->withPivot('mata_pelajaran_id', 'hari', 'jam_mulai', 'jam_selesai')
                     ->withTimestamps();
     }
 
@@ -68,23 +69,32 @@ class Kelas extends Model
     }
 
     /**
-     * Daftar mata pelajaran yang diajarkan di kelas ini (dari jadwal kelas_guru), tanpa duplikat.
+     * Daftar mata pelajaran yang diajarkan di kelas ini.
+     * Mengambil nama mapel dari tabel master `mapels` melalui `mata_pelajaran_id`.
      *
      * @return list<string>
      */
     public function daftarMapel(): array
     {
-        $hasil = [];
-        foreach (\Illuminate\Support\Facades\DB::table('kelas_guru')
+        $mapelIds = DB::table('kelas_guru')
             ->where('kelas_id', $this->id)
-            ->whereNotNull('mata_pelajaran')
-            ->pluck('mata_pelajaran') as $m) {
-            $m = trim((string) $m);
-            if ($m !== '') {
-                $hasil[mb_strtolower($m)] ??= $m;
-            }
+            ->whereNotNull('mata_pelajaran_id')
+            ->pluck('mata_pelajaran_id')
+            ->unique()
+            ->values();
+
+        if ($mapelIds->isEmpty()) {
+            return [];
         }
-        $hasil = array_values($hasil);
+
+        $hasil = Mapel::whereIn('id', $mapelIds)
+            ->pluck('nama')
+            ->map(fn ($m) => trim((string) $m))
+            ->filter(fn ($m) => $m !== '')
+            ->unique()
+            ->values()
+            ->all();
+
         sort($hasil, SORT_NATURAL | SORT_FLAG_CASE);
 
         return $hasil;

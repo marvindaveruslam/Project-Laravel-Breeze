@@ -1,0 +1,579 @@
+[33mcommit 9b65975ab19232e292bb3a2df16d39cf59c7a3a0[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Dec 10 07:21:05 2026 +0700
+
+    menyelesaikan conflict
+
+[33mcommit 3d710e0a8fca46f9a5da535e0097ac3a0c299ad2[m[33m ([m[1;31morigin/des[m[33m)[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Wed Dec 9 20:04:12 2026 +0700
+
+    terbaru
+
+[33mcommit ff45828c152c44ae723375f26ceff68ddb4a752f[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Dec 9 12:03:33 2026 +0700
+
+    update terbaru
+
+[33mcommit c8046571433f5ae9f26f3ec4b877613e41c1bd1c[m
+Merge: 6bec994 227ec9f
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Dec 7 09:54:03 2026 +0700
+
+    Merge branch 'adi' of https://github.com/marvindaveruslam/Project-Laravel-Breeze
+
+[33mcommit 6bec9941138f9462ca353ca4ff6631fa5bde3d79[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Dec 7 09:53:22 2026 +0700
+
+    Simpan perubahan saya sebelum merge dengan adi
+
+[33mcommit 227ec9fb517bc5061a8655cf5658486ebcc5c90a[m[33m ([m[1;31morigin/adi[m[33m)[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Mon Dec 7 10:51:28 2026 +0800
+
+    melakukan perubahan di index santri
+
+[33mcommit e51eb8b9dae97be3dd37c98be4306fccafdfaaba[m
+Merge: 2bd3948 50ce3ee
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Dec 7 09:11:45 2026 +0700
+
+    menyelesaikan conflict
+
+[33mcommit 2bd39488bb93afef18dcf695e73d1e24900e843c[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Dec 7 09:04:32 2026 +0700
+
+    update
+
+[33mcommit 50ce3eede39cdf0d434e9b97f478cc6d458cf6d9[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Mon Dec 7 10:01:21 2026 +0800
+
+    menyelesaikan Penginputan dan Pengiriman Nilai, Halaman Wali Kelas, Format Rapor Banat
+
+[33mcommit 1b8701fbbb7a0602692ea000ea573263f63bfd9e[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Dec 2 09:25:41 2026 +0800
+
+    menyelesaikan Database dan Data Master , dan Data Guru dan Mata Pelajaran
+
+[33mcommit fc80892d3f055b655e1a13d3065f3043e3e8dbab[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Dec 2 07:24:11 2026 +0700
+
+    update
+
+[33mcommit e0f0ad05931c4b0ad248fe43760bf9131e313190[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Nov 26 12:45:56 2026 +0700
+
+    menambahkan fitur baru
+
+[33mcommit 3444f7e661923513af5d493637bb9689e81ddbb0[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 14:25:15 2026 +0800
+
+    modul hak akses
+
+[33mcommit b71e3d08404a501c9f877fc43be0a622651cb7bf[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Nov 25 11:12:47 2026 +0700
+
+    menambahkan fitur baru
+
+[33mcommit a1f439191f026ce2e8cfd4daa482942b2d4953f6[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 10:08:04 2026 +0800
+
+    perbaikan di icon mata login
+
+[33mcommit 1b4089b7e26fd96c4d89ab7d130d4b0deef03e3a[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 09:39:38 2026 +0800
+
+    perbaikan untuk data siswa, dengan modul yang sudah diminta
+
+[33mcommit 5fb96c20e6e9529adafa0a1e626f257b26c175f5[m
+Merge: 538739c 2609bbc
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 09:24:26 2026 +0800
+
+    perbaikan
+
+[33mcommit 2609bbcf30b82fb3db3e09103d574cb5349537a1[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Nov 25 08:22:57 2026 +0700
+
+    menyelesaikan masalah
+
+[33mcommit 538739c8e20eeda59abdfdc7e91578dac0539b5d[m
+Merge: f5f19be e1f92fe
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 09:03:51 2026 +0800
+
+    update
+
+[33mcommit f5f19bef5ff532c9f2c57ea29cc3e00d22e613d9[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Nov 25 09:01:49 2026 +0800
+
+    test
+
+[33mcommit e1f92fe95d2a3e3d71d1144b21e27ad7df82936f[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Nov 25 07:45:04 2026 +0700
+
+    test
+
+[33mcommit f34ac58a6baed8453a440adef02fcd0f4b1bf909[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Nov 9 10:03:07 2026 +0700
+
+    menambahkan bg colour
+
+[33mcommit d96bb9a46e594a8ccf0a3de74f040e7aeb76f150[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Nov 9 08:31:09 2026 +0700
+
+    menambahkan data siswa
+
+[33mcommit c88f121b77baeecdd4342390108e2be6ef641de9[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Fri Nov 6 13:19:48 2026 +0700
+
+    perubahan  routes client datang
+    menyelesaikan route
+
+[33mcommit 1556d853e136136923a96ad1a1492ccb8333a533[m[33m ([m[1;32madi[m[33m)[m
+Merge: 49ac8c5 1a3570d
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 14:37:30 2026 +0700
+
+    Merge branch 'adi' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 49ac8c536ee59acdf4a1406a34a7a651c8813223[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 14:37:16 2026 +0700
+
+    perubahan4
+
+[33mcommit 1a3570d6a307aacb905987cee235947bb55fb289[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Thu Aug 6 15:36:04 2026 +0800
+
+    menambahkan detail kelas
+
+[33mcommit 7724f4475c72ab3d88878843ddbb123e88cc0eef[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Thu Aug 6 09:44:01 2026 +0800
+
+    perbaikan di singleclass
+
+[33mcommit 14d136c1f057ecefa4d0c87d792996c602be4891[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 08:41:46 2026 +0700
+
+    perubahan 4
+
+[33mcommit 145b8231e46a3746595718880d85cc132b13a986[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 08:31:33 2026 +0700
+
+    memperbarui classvue2
+
+[33mcommit e199fd1085187c730c59f702607fe3251b908176[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 08:26:28 2026 +0700
+
+    memperbarui classvue
+
+[33mcommit 2e4c152a28a1e7ce403865b24e925b80ad529f82[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 08:15:16 2026 +0700
+
+    perubahan menjadi baru
+
+[33mcommit 2d78981dfe25702ec93ce710fa70e573e1e7f332[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 07:34:01 2026 +0700
+
+    perubahan semula
+
+[33mcommit 3f59979b523e80eea30f87b7d5940dcaf30953a1[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Thu Aug 6 07:33:06 2026 +0700
+
+    perubahan
+
+[33mcommit 18082577b1576380a5977fed01bbf89f592708a7[m[33m ([m[1;32mdes[m[33m)[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Wed Aug 5 11:58:36 2026 +0700
+
+    migration
+
+[33mcommit 0694f3179733fcb02d56dfe053a18e362ac952cb[m
+Merge: e2babda d8b4d8b
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 15:21:34 2026 +0700
+
+    Merge branch 'adi'
+
+[33mcommit d8b4d8b6a7e442e2fa47706e598ab010a912803b[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Tue Aug 4 16:20:32 2026 +0800
+
+    membuat detail kelas,jadwal,absensi,peserta dngn data dummy
+
+[33mcommit e2babda4f3a9336eb460e68781169e4a3a8bbcec[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 15:12:23 2026 +0700
+
+    perubahan
+
+[33mcommit 290b5015b4a9bf743444ea9acf96c3a19bc056eb[m
+Merge: 2b85ab4 de70db6
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 14:48:00 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit de70db63b277665caee34a9838095a977ff6255a[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 14:47:25 2026 +0700
+
+    mmperbaikaaaaaaaaaaaannnnnnnnnnn
+
+[33mcommit 2b85ab46dc459de3d2d1ca8d7a68f8cc259f4d01[m
+Merge: 9d4ac95 5c6a360
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 14:21:50 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit 5c6a36073182431f22b1f892a6e6aa43b2299ecc[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 14:20:57 2026 +0700
+
+    mmperbaikaaaaaaaaaaaannnnnnn
+
+[33mcommit 9d4ac9505884985800075dc8fe9bf6a8a9b29092[m
+Merge: 5647eb3 bf89f93
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 14:17:38 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit bf89f937e8b4ba1ac35c52cc1e29dad08da2720b[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 14:16:39 2026 +0700
+
+    mmperbaikaaaaaaaaaaaan
+
+[33mcommit 5647eb30cf7bbcd8fde2a737de19faffe274fa29[m
+Merge: 8feda3b 3268d02
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 14:12:09 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit 3268d02b3c5e7b6e67e9c02aa0b10901a0e0ffcd[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 14:11:37 2026 +0700
+
+    mmperbaikaan
+
+[33mcommit 8feda3b328cbbae4e437920fcf2aca26a3046fec[m
+Merge: d7a69d0 59b0e07
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 13:49:21 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit d7a69d0cd4b564ddaada20baa1b7fca3a69cb4e8[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 13:48:55 2026 +0700
+
+    memperbaiki error
+
+[33mcommit 59b0e07f5737e933841c6763fc12b3d1aec554a3[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 13:44:33 2026 +0700
+
+    mmperbaikan
+
+[33mcommit 2cc1077e2889891b7b24f137a35adef2e84c2d72[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 13:42:04 2026 +0700
+
+    mmperbaiki
+
+[33mcommit 44dbea299d99e4d0b0463d89359f45659f8ae421[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 09:23:56 2026 +0700
+
+    memperbaiki
+
+[33mcommit 18cd0aa590fd336221cb2094a74a92c3e99846a8[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:58:59 2026 +0700
+
+    penambahan kata
+
+[33mcommit bcc94101887d4f824cacdf676359ea78250b7993[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:55:33 2026 +0700
+
+    perubahan text
+
+[33mcommit b5acd714e2601adebf95c6d682ce96a80739f035[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:50:27 2026 +0700
+
+    penambahan controller
+
+[33mcommit 15dae1656a66a8166a6657e09521cb30e820e744[m
+Merge: 00a7f23 8857ebe
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:37:45 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit 8857ebe6135acb55943119f922c709383f5743e2[m
+Merge: 5435e9d 2009f37
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:36:53 2026 +0700
+
+    Merge branch 'des' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into des
+
+[33mcommit 2009f3734f008aaebcece1600149738bace0ebf7[m
+Merge: f038f86 2c9de3d
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 08:36:10 2026 +0700
+
+    tambah code
+
+[33mcommit f038f862b0a63d2525897a0dff83f856681403c2[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 08:29:02 2026 +0700
+
+    tambah code
+
+[33mcommit 05185a4794e59b4a2b0ffaf75ab6ea6443cda4f6[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Tue Aug 4 08:27:14 2026 +0700
+
+    menambah table
+
+[33mcommit 00a7f234ccc0e4f79b8f91986ada3bb8ce1df218[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:24:58 2026 +0700
+
+    mengganti sebuah render
+
+[33mcommit 6debaa2354e51716e70aaa97fc38b6ba1a1327d5[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 08:03:26 2026 +0700
+
+    perubahan sebuah extends
+
+[33mcommit 902780c8ea9aa9f3f6aa85643d88933b8141e013[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 07:51:21 2026 +0700
+
+    mengganti perubahan
+
+[33mcommit 5435e9d79aa41563a67b6160229344f2ff4f8b45[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 07:48:30 2026 +0700
+
+    penghapusan controller di branch des
+
+[33mcommit 2c9de3df79a22113eee7a939684e17e062149ca7[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 07:46:36 2026 +0700
+
+    Menghapus SiswaController dari branch des
+
+[33mcommit b67a58ebdba63b6421a83f0d7d6749db7d731667[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Tue Aug 4 07:40:08 2026 +0700
+
+    penambahan controller baru
+
+[33mcommit 1d93b4976a06c19459a6e0b894cbc30cbaaf909a[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Mon Aug 3 15:17:17 2026 +0700
+
+    tambah table
+
+[33mcommit 8cd6559670351959702725b98f29317856078d9c[m
+Merge: fc31e4f be52c71
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Aug 3 14:42:32 2026 +0700
+
+    sh: line 1: wq: command not found
+
+[33mcommit fc31e4f1737e531b1980987c4fd0e5eb488b55ae[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Aug 3 14:38:50 2026 +0700
+
+    menyelesaikan conflict
+
+[33mcommit d8a5fe3efe7d437b6e3d3c49726f427d8e56f974[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Aug 3 14:29:15 2026 +0700
+
+    penambahan 2
+
+[33mcommit d002c7ebd2c9bb62507bbff35366903408a01935[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Aug 3 10:28:57 2026 +0700
+
+    penambahan file baru
+
+[33mcommit be52c71dacc620c6cb397beb2b68d492b5dd11e3[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Mon Aug 3 10:18:38 2026 +0700
+
+    menambah absensi
+
+[33mcommit 4974ffd0ac44f8c97054e3524e6cf2219c838761[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Mon Aug 3 09:07:55 2026 +0700
+
+    penambahan file yang hilang
+
+[33mcommit fd7d6cc1361fb3749fb07b7d41e17aae6c3eaf6b[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Fri Jul 31 13:55:19 2026 +0700
+
+    memperbaiki kelas controller
+
+[33mcommit 5ba26b05f7b388389424c55f90a4e7a53e3534c3[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Fri Jul 31 10:58:22 2026 +0800
+
+    Tampilan Dashboard yg bisa menambahkan santri dan guru, dan menambahkan data santri
+
+[33mcommit 5dab7473dae02d6365cbddcd933dd44ecd98becb[m
+Merge: 784ff92 09cdb84
+Author: Marvin <email_anda@gmail.com>
+Date:   Fri Jul 31 09:47:20 2026 +0700
+
+    Merge branch 'des'
+
+[33mcommit 09cdb84009991c4b8e972aa6a383f9ad8b4fc40e[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Fri Jul 31 09:46:30 2026 +0700
+
+    new code.
+
+[33mcommit 784ff923cacb2c6b4dd8ce68637eb858931dc015[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Fri Jul 31 08:47:45 2026 +0700
+
+    penghapusan
+
+[33mcommit 1eb678a1ec8d2de4a4fb9d27317f2d6581249a23[m
+Author: unknown <rasyarasya27042006@gmail.com>
+Date:   Fri Jul 31 08:16:57 2026 +0700
+
+    menambah code.
+
+[33mcommit 08f5a28a4152f349fc2e804ba18fa17d040c9adf[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Fri Jul 31 07:39:59 2026 +0700
+
+    perubahan
+
+[33mcommit b2ad212f4703fb7273b24f5d515321e0d00348dd[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 17:04:01 2026 +0800
+
+    mengubah file index.vue di guru
+
+[33mcommit 7f935e9f2d3b0191054bb25cb06b232e9390bda4[m
+Merge: 4c05afb 4a3b5e5
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 17:03:10 2026 +0800
+
+    Merge branch 'main' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 4a3b5e54e8e12b90fe7fde392922f8331dbf794d[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 16:02:52 2026 +0700
+
+    perubahan baru7
+
+[33mcommit 4c05afb49822d0818e6dfb5f844592709834cea6[m
+Merge: 000ecab 315f03a
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 16:14:06 2026 +0800
+
+    Merge branch 'main' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 315f03a4b0923df4a58cbebf5d064da97c5438ed[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 15:13:53 2026 +0700
+
+    perubahan baru5
+
+[33mcommit 000ecab879d038fe678c6a0933035d34eaf12c0e[m
+Merge: 03e3db9 1efabfc
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 16:09:47 2026 +0800
+
+    Merge branch 'main' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 1efabfcbebf6a340fbcb688785d0c06a96cd85fa[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 15:09:31 2026 +0700
+
+    perubahan baru
+
+[33mcommit 03e3db94c7bba2d327058d4a6c59ec0ca1fa3fdf[m
+Merge: 8e179c9 2b89988
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 15:39:20 2026 +0800
+
+    Merge branch 'main' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 2b89988ed82815f72b0fecff9f4cf3942665046e[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 14:38:59 2026 +0700
+
+    perubahan terbaru
+
+[33mcommit 8e179c9ea8ca4adaa219b5ca8dc5ad2258087014[m
+Merge: bf38d14 8ee0f08
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 15:34:00 2026 +0800
+
+    Merge branch 'main' of https://github.com/marvindaveruslam/Project-Laravel-Breeze into adi
+
+[33mcommit 8ee0f08f39ec97d2dfe4330f8df299298a6d57ff[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 14:33:24 2026 +0700
+
+    perubahan
+
+[33mcommit bf38d149d0c043cd61378142fee2aa34a849cdfc[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 15:31:24 2026 +0800
+
+    menambahkan tampilan guru dan santri
+
+[33mcommit 40bd78836d5ae03a3438d6d81238b705493e96eb[m
+Author: Adi <adiwiranata2009@gmail.com>
+Date:   Wed Jul 29 15:30:55 2026 +0800
+
+    menambahkan tampilan guru dan santri
+
+[33mcommit c1d8ddb692e8ba3bee009d9b47b99eb8a43cd5d1[m
+Author: Marvin <email_anda@gmail.com>
+Date:   Wed Jul 29 11:16:01 2026 +0700
+
+    penambahan route
