@@ -1,3 +1,4 @@
+<!-- resources/js/Pages/Dashboard/Guru/Index.vue -->
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { router, Head } from '@inertiajs/vue3';
@@ -91,7 +92,6 @@ const paginatedGurus = computed(() => {
     return filteredGurus.value.slice(start, start + itemsPerPage.value);
 });
 
-// Maksimal 5 nomor halaman supaya muat di layar HP
 const visiblePages = computed(() => {
     const total = totalPages.value;
     const cur = currentPage.value;
@@ -115,11 +115,6 @@ const goToPage = (page) => {
 const getInitials = (name) => {
     if (!name) return 'G';
     return name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-};
-
-const formatDate = (date) => {
-    if (!date) return '-';
-    return new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 };
 
 const waLink = (hp) => {
@@ -161,7 +156,6 @@ const editGuru = (id) => {
     showModal.value = true;
 };
 
-// Guru yang sedang diedit sudah punya akun (email)?
 const currentHasAkun = computed(() => !!gurus.value.find(g => g.id === currentId.value)?.email);
 
 const kirimUlangAkun = () => {
@@ -314,13 +308,13 @@ watch(() => props.flash, (f) => {
                         <h3 class="text-lg font-semibold text-gray-800">Daftar Guru</h3>
                         <p class="text-sm text-gray-500">Menampilkan {{ filteredGurus.length }} dari {{ gurus.length }} guru</p>
                     </div>
-                    <div class="grid grid-cols-2 sm:flex gap-2">
-                        <button @click="showImport = true"
-                                class="px-4 py-2 text-sm rounded-lg border border-green-600 text-green-700 hover:bg-green-50 transition">
+                    <div class="grid grid-cols-2 sm:flex gap-2 items-center">
+                        <!-- Tombol Buka Modal Import (Sama seperti di Data Kelas) -->
+                        <button @click="showImport = true" class="px-4 py-2 bg-white text-green-600 border border-green-600 rounded-lg hover:bg-green-50 transition font-medium text-sm flex items-center justify-center gap-2 shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
                             Import Excel
                         </button>
-                        <button @click="addGuru" :disabled="isLoading"
-                                class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-50">
+                        <button @click="addGuru" :disabled="isLoading" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-50 flex items-center justify-center">
                             + Tambah Guru
                         </button>
                     </div>
@@ -341,7 +335,7 @@ watch(() => props.flash, (f) => {
                 </div>
             </div>
 
-            <!-- TABEL (tablet & desktop) -->
+            <!-- TABEL -->
             <div class="hidden md:block overflow-x-auto">
                 <table class="w-full">
                     <thead class="bg-gray-50">
@@ -464,7 +458,7 @@ watch(() => props.flash, (f) => {
             </div>
         </div>
 
-        <!-- MODAL TAMBAH / EDIT -->
+        <!-- MODAL TAMBAH / EDIT GURU -->
         <div v-if="showModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="closeModal">
             <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
                 <div class="flex justify-between items-center p-4 sm:p-6 border-b border-gray-200">
@@ -540,24 +534,53 @@ watch(() => props.flash, (f) => {
         </div>
 
         <!-- MODAL IMPORT EXCEL -->
-        <div v-if="showImport" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="closeImport">
-            <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
-                <div class="flex justify-between items-center p-4 sm:p-6 border-b border-gray-200">
+        <div v-if="showImport" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" @click.self="closeImport">
+            <div class="bg-white rounded-xl shadow-xl max-w-md w-full">
+                <div class="flex justify-between items-center p-6 border-b border-gray-200">
                     <h3 class="text-lg font-semibold text-gray-800">Import Guru dari Excel</h3>
-                    <button @click="closeImport" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+                    <button @click="closeImport" class="text-gray-400 hover:text-gray-600">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                    </button>
                 </div>
-                <div class="p-4 sm:p-6 space-y-4 text-sm text-gray-600">
-                    <p>Kolom yang dibaca: <b>NAMA</b>, <b>WALI KELAS</b>, <b>PELAJARAN</b> (contoh isi: <i>FIQH ( ALIYAH 1B )</i>), dan opsional <b>NO HP</b>.
-                       Satu guru boleh memakai beberapa baris (nama dikosongkan pada baris lanjutan).</p>
-                    <p>Kelas yang belum ada dibuat otomatis, termasuk kelas Tahfidz. Import aman diulang, data tidak akan dobel.</p>
-                    <input type="file" accept=".xlsx,.xls,.csv" @change="onFileChange"
-                           class="block w-full text-sm border border-gray-300 rounded-lg cursor-pointer file:mr-3 file:py-2 file:px-3 file:border-0 file:bg-gray-100 file:text-gray-700">
-                    <p v-if="importError" class="text-red-600">{{ importError }}</p>
+                <div class="p-6 space-y-4 text-sm text-gray-600">
+                    <p>
+                        Kolom yang dibaca: <b>NAMA</b>, <b>WALI KELAS</b>, <b>PELAJARAN</b> (contoh isi: <i>FIQH ( ALIYAH 1B )</i>), dan opsional <b>NO HP</b>.
+                        Data guru dan mapel baru akan dibuat otomatis jika belum ada.
+                    </p>
+                    <div>
+                        <!-- INPUT FILE DENGAN TOMBOL X -->
+                        <div class="mt-2">
+                            <div class="flex items-center justify-between w-full p-2 border border-gray-300 rounded-lg bg-gray-50">
+                                <!-- Jika belum ada file, tampilkan input -->
+                                <input 
+                                    v-if="!fileExcel"
+                                    type="file" 
+                                    accept=".xlsx,.xls,.csv" 
+                                    @change="onFileChange" 
+                                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" 
+                                />
+                                
+                                <!-- Jika sudah ada file, tampilkan nama file dan tombol X -->
+                                <div v-else class="flex items-center justify-between w-full pl-2">
+                                    <span class="text-sm text-gray-700 truncate">{{ fileExcel.name }}</span>
+                                    <button 
+                                        @click="fileExcel = null" 
+                                        type="button"
+                                        class="ml-2 p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full transition"
+                                        title="Hapus file"
+                                    >
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <p v-if="importError" class="text-xs text-red-500 mt-1">{{ importError }}</p>
+                        </div>
+                    </div>
                 </div>
-                <div class="flex justify-end gap-3 p-4 sm:p-6 border-t border-gray-200">
-                    <button @click="closeImport" :disabled="isLoading" class="px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">Batal</button>
-                    <button @click="submitImport" :disabled="isLoading" class="px-4 py-2 text-sm text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50">
-                        {{ isLoading ? 'Mengimport...' : 'Import' }}
+                <div class="flex justify-end gap-3 p-6 border-t border-gray-200">
+                    <button @click="closeImport" :disabled="isLoading" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition disabled:opacity-50">Batal</button>
+                    <button @click="submitImport" :disabled="isLoading || !fileExcel" class="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 transition disabled:opacity-50">
+                        {{ isLoading ? 'Mengimport...' : ' Import' }}
                     </button>
                 </div>
             </div>
