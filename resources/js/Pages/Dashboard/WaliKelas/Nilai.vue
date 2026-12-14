@@ -52,17 +52,16 @@ const ringkasan = computed(() => {
 });
 
 // ---- Tampilan nilai ----
-const tampilan = ref("cawu"); // cawu | santri
+const tampilan = ref("cawu");
 const cawuAktif = ref(1);
 const santriAktif = ref(props.santris[0]?.id ?? null);
 watch(() => props.santris, (s) => { if (!s.find((x) => x.id === santriAktif.value)) santriAktif.value = s[0]?.id ?? null; });
 
-// PENTING: Ambil data nilai menggunakan ID Mapel (bukan nama)
+// PENTING: Ambil data nilai menggunakan ID Mapel (bukan nama) — JANGAN DIUBAH
 const sel_ = (sid, mapelId, c) => props.nilai?.[sid]?.[mapelId]?.[c] ?? null;
 const tampil = (v) => (v === null || v === undefined ? "–" : v);
 
 const ratarata = (sid, c) => {
-    // PENTING: mapel.id (bukan m.nama)
     const a = props.mapels.map((m) => sel_(sid, m.id, c)?.akhir).filter((v) => v !== null && v !== undefined);
     return a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : "–";
 };
@@ -74,60 +73,80 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
     <Head title="Nilai Kelas" />
 
     <DashboardLayout title="Nilai Kelas">
-        <div v-if="!kelas" class="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center text-gray-500">
+        <div v-if="!kelas" class="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center text-gray-500">
             Anda belum ditetapkan sebagai wali kelas di kelas mana pun.
         </div>
 
         <template v-else>
-            <!-- Filter -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                <div>
-                    <label class="block text-xs font-medium text-gray-600 mb-1">Kelas</label>
-                    <select v-model="kelasId" @change="muat" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
-                        <option v-for="k in kelasOptions" :key="k.id" :value="k.id">{{ k.nama_kelas }}</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-gray-600 mb-1">Tahun Ajaran</label>
-                    <select v-model="tahun" @change="muat" class="w-full border border-gray-300 rounded-lg p-2 text-sm">
-                        <option v-for="t in tahunAjarans" :key="t.id" :value="t.id">{{ t.nama }}{{ t.is_aktif ? " (aktif)" : "" }}</option>
-                    </select>
-                </div>
-                <div class="text-sm text-gray-600">
-                    <div>Wali kelas: <b>{{ kelas.walikelas || "-" }}</b></div>
-                    <div>{{ total }} santri · {{ ringkasan.lengkap }}/{{ ringkasan.semua }} nilai mapel-cawu lengkap</div>
+            <!-- FILTER -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Kelas</label>
+                        <select v-model="kelasId" @change="muat"
+                                class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option v-for="k in kelasOptions" :key="k.id" :value="k.id">{{ k.nama_kelas }}</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Tahun Ajaran</label>
+                        <select v-model="tahun" @change="muat"
+                                class="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white">
+                            <option v-for="t in tahunAjarans" :key="t.id" :value="t.id">{{ t.nama }}{{ t.is_aktif ? " (aktif)" : "" }}</option>
+                        </select>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-blue-600 font-medium">Wali Kelas</p>
+                            <p class="text-sm font-bold text-blue-800">{{ kelas.walikelas || "-" }}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs text-blue-600 font-medium">Santri</p>
+                            <p class="text-sm font-bold text-blue-800">{{ total }}</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Kelengkapan -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
-                <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 rounded-t-lg">
+            <!-- KELENGKAPAN -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-4 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
                     <h3 class="text-sm font-bold text-gray-900">Kelengkapan Nilai per Mata Pelajaran</h3>
-                    <!-- Teks keterangan panjang sudah dihapus -->
+                    <span class="text-xs text-gray-500">{{ ringkasan.lengkap }}/{{ ringkasan.semua }} lengkap</span>
                 </div>
-                <p v-if="mapels.length === 0" class="text-sm text-gray-500 text-center py-6">Belum ada mata pelajaran di jadwal kelas ini.</p>
+                <div v-if="mapels.length === 0" class="px-6 py-12 text-center">
+                    <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                    </div>
+                    <p class="text-sm font-semibold text-gray-600">Belum ada mata pelajaran</p>
+                    <p class="text-xs text-gray-400 mt-1">Atur jadwal guru di menu Data Kelas terlebih dahulu.</p>
+                </div>
                 <div v-else class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
                         <thead class="text-xs text-gray-700 uppercase bg-gray-50">
                             <tr>
-                                <th class="px-3 py-2">Mata Pelajaran</th>
-                                <th class="px-3 py-2">Guru Pengampu</th>
-                                <th v-for="c in CAWU" :key="c" class="px-3 py-2 text-center">Cawu {{ c }}</th>
+                                <th class="px-4 py-3">Mata Pelajaran</th>
+                                <th class="px-4 py-3">Guru Pengampu</th>
+                                <th v-for="c in CAWU" :key="c" class="px-4 py-3 text-center">Cawu {{ c }}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="m in mapels" :key="m.id" class="border-b">
-                                <td class="px-3 py-2 font-medium text-gray-900">{{ m.nama }}</td>
-                                <td class="px-3 py-2 text-xs text-gray-500">{{ m.guru.join(", ") || "-" }}</td>
-                                <td v-for="c in CAWU" :key="c" class="px-2 py-1.5 text-center">
+                            <tr v-for="m in mapels" :key="m.id" class="border-b hover:bg-gray-50 transition">
+                                <td class="px-4 py-3 font-medium text-gray-900">{{ m.nama }}</td>
+                                <td class="px-4 py-3 text-xs text-gray-500">{{ m.guru.join(", ") || "-" }}</td>
+                                <td v-for="c in CAWU" :key="c" class="px-3 py-2 text-center">
                                     <Link
                                         v-if="m.kelas_mapel[c]"
                                         :href="route('dashboard.nilai', { kelas_id: kelas.id, kelas_mapel_id: m.kelas_mapel[c], cawu: c, tahun_ajaran_id: tahun })"
-                                        class="block border rounded-md px-2 py-1 text-xs leading-tight hover:opacity-80"
+                                        class="block border rounded-lg px-3 py-2 text-xs leading-tight hover:opacity-80 transition"
                                         :class="kelasSel(sel(m, c))"
                                     >
-                                        H {{ sel(m, c).harian }}/{{ total }} · U {{ sel(m, c).ujian }}/{{ total }}
-                                        <span v-if="sel(m, c).draft" class="block text-[10px] text-yellow-700">{{ sel(m, c).draft }} belum dikirim guru</span>
+                                        <span class="font-semibold">H {{ sel(m, c).harian }}/{{ total }}</span>
+                                        <span class="mx-1">·</span>
+                                        <span class="font-semibold">U {{ sel(m, c).ujian }}/{{ total }}</span>
+                                        <span v-if="sel(m, c).draft" class="block text-[10px] text-yellow-700 mt-0.5">{{ sel(m, c).draft }} belum dikirim</span>
                                     </Link>
                                     <span v-else class="text-gray-300">–</span>
                                 </td>
@@ -137,51 +156,68 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                 </div>
             </div>
 
-            <!-- Nilai -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 rounded-t-lg flex flex-wrap items-center gap-2 justify-between">
+            <!-- NILAI SANTRI -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center gap-3 justify-between">
                     <h3 class="text-sm font-bold text-gray-900">Nilai Santri</h3>
-                    <div class="flex gap-2 text-sm">
-                        <button @click="tampilan = 'cawu'" class="px-3 py-1 rounded-lg border"
-                            :class="tampilan === 'cawu' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'">Per Cawu</button>
-                        <button @click="tampilan = 'santri'" class="px-3 py-1 rounded-lg border"
-                            :class="tampilan === 'santri' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300'">Per Santri</button>
+                    <div class="flex gap-1 bg-gray-100 p-1 rounded-lg">
+                        <button @click="tampilan = 'cawu'"
+                                class="px-3 py-1.5 text-xs font-semibold rounded-md transition"
+                                :class="tampilan === 'cawu' ? 'bg-blue-600 text-white shadow' : 'text-gray-600 hover:bg-gray-200'">
+                            Per Cawu
+                        </button>
+                        <button @click="tampilan = 'santri'"
+                                class="px-3 py-1.5 text-xs font-semibold rounded-md transition"
+                                :class="tampilan === 'santri' ? 'bg-blue-600 text-white shadow' : 'text-gray-600 hover:bg-gray-200'">
+                            Per Santri
+                        </button>
                     </div>
                 </div>
 
-                <!-- Per cawu: santri x mapel -->
+                <!-- Per Cawu -->
                 <div v-if="tampilan === 'cawu'" class="p-4">
-                    <div class="flex gap-2 mb-3">
-                        <button v-for="c in CAWU" :key="c" @click="cawuAktif = c" class="px-3 py-1 text-sm rounded-lg border"
-                            :class="cawuAktif === c ? 'bg-gray-800 text-white border-gray-800' : 'bg-white text-gray-700 border-gray-300'">Cawu {{ c }}</button>
+                    <div class="flex gap-2 mb-4">
+                        <button v-for="c in CAWU" :key="c" @click="cawuAktif = c"
+                                class="px-4 py-2 text-sm font-medium rounded-lg border transition"
+                                :class="cawuAktif === c ? 'bg-blue-600 text-white border-blue-600 shadow' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'">
+                            Cawu {{ c }}
+                        </button>
                     </div>
-                    <div class="overflow-x-auto">
+                    <div v-if="santris.length === 0" class="px-6 py-12 text-center">
+                        <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg class="w-8 h-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                            </svg>
+                        </div>
+                        <p class="text-sm font-semibold text-gray-600">Belum ada santri di kelas ini</p>
+                        <p class="text-xs text-gray-400 mt-1">Tambahkan santri di menu Data Santri.</p>
+                    </div>
+                    <div v-else class="overflow-x-auto">
                         <table class="w-full text-sm text-left">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50">
                                 <tr>
-                                    <th class="px-2 py-2 w-8">No</th>
-                                    <th class="px-2 py-2 min-w-[10rem]">Santri</th>
-                                    <th v-for="m in mapels" :key="m.id" class="px-2 py-2 text-center whitespace-nowrap">{{ m.nama }}</th>
-                                    <th class="px-2 py-2 text-center">Rata²</th>
-                                    <th class="px-2 py-2"></th>
+                                    <th class="px-3 py-2.5 w-10">No</th>
+                                    <th class="px-3 py-2.5 min-w-[10rem]">Santri</th>
+                                    <th v-for="m in mapels" :key="m.id" class="px-3 py-2.5 text-center whitespace-nowrap">{{ m.nama }}</th>
+                                    <th class="px-3 py-2.5 text-center">Rata²</th>
+                                    <th class="px-3 py-2.5"></th>
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr v-for="(s, i) in santris" :key="s.id" class="border-b">
-                                    <td class="px-2 py-1.5 text-gray-500">{{ i + 1 }}</td>
-                                    <td class="px-2 py-1.5">
+                                <tr v-for="(s, i) in santris" :key="s.id" class="border-b hover:bg-gray-50 transition">
+                                    <td class="px-3 py-2 text-gray-500">{{ i + 1 }}</td>
+                                    <td class="px-3 py-2">
                                         <div class="font-medium text-gray-900">{{ s.nama }}</div>
                                         <div class="text-xs text-gray-500">{{ s.nis }}</div>
                                     </td>
-                                    <!-- PENTING: pakai m.id untuk ambil data -->
-                                    <td v-for="m in mapels" :key="m.id" class="px-2 py-1.5 text-center text-xs whitespace-nowrap">
+                                    <td v-for="m in mapels" :key="m.id" class="px-3 py-2 text-center text-xs whitespace-nowrap">
                                         <template v-if="sel_(s.id, m.id, cawuAktif)">
                                             {{ tampil(sel_(s.id, m.id, cawuAktif).harian) }} / {{ tampil(sel_(s.id, m.id, cawuAktif).ujian) }}
                                         </template>
                                         <span v-else class="text-gray-300">–</span>
                                     </td>
-                                    <td class="px-2 py-1.5 text-center font-semibold">{{ ratarata(s.id, cawuAktif) }}</td>
-                                    <td class="px-2 py-1.5 text-right whitespace-nowrap text-xs">
+                                    <td class="px-3 py-2 text-center font-semibold">{{ ratarata(s.id, cawuAktif) }}</td>
+                                    <td class="px-3 py-2 text-right whitespace-nowrap text-xs">
                                         <Link :href="route('dashboard.santri.show', s.id)" class="text-gray-500 hover:text-blue-600 mr-2">Detail</Link>
                                         <Link v-if="s.jenis_kelamin === 2" :href="route('dashboard.rapor.banat', { santri: s.id, tahun_ajaran_id: tahun })" class="text-blue-600 hover:underline">Rapor</Link>
                                     </td>
@@ -189,42 +225,43 @@ const santriTerpilih = computed(() => props.santris.find((s) => s.id === santriA
                             </tbody>
                         </table>
                     </div>
-                    <p class="text-xs text-gray-500 mt-2">Format sel: nilai harian / nilai ujian.</p>
+                    <p class="text-xs text-gray-500 mt-3">Format sel: nilai harian / nilai ujian.</p>
                 </div>
 
-                <!-- Per santri: mapel x cawu -->
+                <!-- Per Santri -->
                 <div v-else class="p-4">
-                    <select v-model="santriAktif" class="border border-gray-300 rounded-lg p-2 text-sm mb-3 w-full sm:w-80">
+                    <select v-model="santriAktif" class="border border-gray-300 rounded-lg p-2.5 text-sm mb-4 w-full sm:w-80 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
                         <option v-for="s in santris" :key="s.id" :value="s.id">{{ s.nama }} ({{ s.nis }})</option>
                     </select>
                     <div v-if="santriTerpilih" class="overflow-x-auto">
                         <table class="w-full text-sm text-center">
                             <thead class="text-xs text-gray-700 uppercase bg-gray-50">
                                 <tr>
-                                    <th rowspan="2" class="px-2 py-2 text-left">Mata Pelajaran</th>
-                                    <th v-for="c in CAWU" :key="c" colspan="3" class="px-2 py-1 border-l">Cawu {{ c }}</th>
+                                    <th rowspan="2" class="px-3 py-2 text-left">Mata Pelajaran</th>
+                                    <th v-for="c in CAWU" :key="c" colspan="3" class="px-3 py-1.5 border-l">Cawu {{ c }}</th>
                                 </tr>
                                 <tr>
                                     <template v-for="c in CAWU" :key="c">
-                                        <th class="px-2 py-1 border-l">Harian</th><th class="px-2 py-1">Ujian</th><th class="px-2 py-1">Akhir</th>
+                                        <th class="px-3 py-1.5 border-l">Harian</th><th class="px-3 py-1.5">Ujian</th><th class="px-3 py-1.5">Akhir</th>
                                     </template>
                                 </tr>
                             </thead>
                             <tbody>
-                                <!-- PENTING: pakai m.id -->
-                                <tr v-for="m in mapels" :key="m.id" class="border-b">
-                                    <td class="px-2 py-1.5 text-left font-medium text-gray-900">{{ m.nama }}</td>
+                                <tr v-for="m in mapels" :key="m.id" class="border-b hover:bg-gray-50 transition">
+                                    <td class="px-3 py-2 text-left font-medium text-gray-900">{{ m.nama }}</td>
                                     <template v-for="c in CAWU" :key="c">
-                                        <td class="px-2 py-1.5 border-l">{{ tampil(sel_(santriAktif, m.id, c)?.harian) }}</td>
-                                        <td class="px-2 py-1.5">{{ tampil(sel_(santriAktif, m.id, c)?.ujian) }}</td>
-                                        <td class="px-2 py-1.5 font-semibold">{{ tampil(sel_(santriAktif, m.id, c)?.akhir) }}</td>
+                                        <td class="px-3 py-2 border-l">{{ tampil(sel_(santriAktif, m.id, c)?.harian) }}</td>
+                                        <td class="px-3 py-2">{{ tampil(sel_(santriAktif, m.id, c)?.ujian) }}</td>
+                                        <td class="px-3 py-2 font-semibold">{{ tampil(sel_(santriAktif, m.id, c)?.akhir) }}</td>
                                     </template>
                                 </tr>
                             </tbody>
                         </table>
-                        <div class="mt-3 text-right" v-if="santriTerpilih.jenis_kelamin === 2">
+                        <div class="mt-4 text-right" v-if="santriTerpilih.jenis_kelamin === 2">
                             <Link :href="route('dashboard.rapor.banat', { santri: santriAktif, tahun_ajaran_id: tahun })"
-                                class="px-4 py-2 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg">Lihat Rapor Banat</Link>
+                                  class="inline-block px-4 py-2 text-sm text-white bg-blue-600 hover:bg-blue-700 rounded-lg">
+                                Lihat Rapor Banat
+                            </Link>
                         </div>
                     </div>
                 </div>
